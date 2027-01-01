@@ -1,0 +1,2200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Gong Xuhe · 二十岁生日宴</title>
+<script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
+<script src="https://static.cloudbase.net/cloudbase-js-sdk/3.11.4/cloudbase.full.js"></script>
+<style>
+  :root{
+    --bg:#faf9f6;
+    --ink:#1c1b19;
+    --muted:#8a8780;
+    --line:#e6e2d8;
+    --gold:#b89b5e;
+    --gold-soft:#d9c9a3;
+    --card:#ffffff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+    background:var(--bg);color:var(--ink);
+    min-height:100vh;line-height:1.5;
+  }
+  .wrap{max-width:640px;margin:0 auto;padding:0 22px 140px;opacity:0;transform:translateY(10px);transition:opacity 1.8s ease, transform 1.8s ease}
+  .wrap.revealed{opacity:1;transform:none}
+
+  /* 顶部 */
+  header{padding:40px 0 14px;text-align:center}
+  .eyebrow{font-size:11px;letter-spacing:.32em;color:var(--gold);text-transform:uppercase}
+  /* 主标题：金色渐变＋细描边衬线艺术字 */
+  h1{
+    font-family:"Songti SC",STSong,"Noto Serif CJK SC",serif;
+    font-size:42px;font-weight:700;letter-spacing:.14em;margin:14px 0 4px;
+    background:none;color:#f6d885;
+    -webkit-text-stroke:0;
+    filter:none;
+  }
+  /* 英文名：Snell Roundhand 连笔花体，略大 */
+  .sub{font-family:"Snell Roundhand",cursive;font-size:26px;color:#7a5c28;letter-spacing:.02em;margin-top:2px}
+  .rule{width:40px;height:1px;background:var(--gold);margin:12px auto 0}
+
+  /* ===== 两个独立倒计时外框，上下并列，每个框内两页可左右滑动切换 ===== */
+  .cd-box{
+    margin:18px 0 0;border:1px solid var(--line);border-radius:16px;
+    background:rgba(255,255,255,.8);backdrop-filter:blur(6px);
+    overflow:hidden;position:relative;
+  }
+  .cd-box--event{margin:26px 0 0}
+  .cd-box::before{
+    content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);
+    width:40px;height:1px;background:var(--gold-soft);z-index:2;
+  }
+  /* 每个框内的两页横向滑动区 */
+  .cd-box-scroll{
+    display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;
+    scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+  }
+  .cd-box-scroll::-webkit-scrollbar{display:none}
+  .cd-box-inner{
+    flex:0 0 100%;min-width:100%;padding:28px 22px 26px;text-align:center;
+    position:relative;overflow:hidden;scroll-snap-align:center;box-sizing:border-box;
+  }
+  .nj-cd-water{
+    position:absolute;left:50%;bottom:0;transform:translateX(-50%);
+    width:112%;height:auto;opacity:.2;pointer-events:none;z-index:0;
+    display:block;stroke:#b89b5e;
+  }
+  .cd-box-inner > *:not(.nj-cd-water){position:relative;z-index:1}
+  .cd-label{font-size:12px;color:var(--gold);letter-spacing:.2em;margin-bottom:16px}
+  .cd-grid{display:flex;justify-content:center;gap:clamp(6px,2.6vw,14px)}
+  .cd-item{min-width:clamp(48px,14vw,72px)}
+  .cd-num{font-size:clamp(30px,9vw,40px);font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1;color:var(--ink)}
+  .cd-unit{font-size:10px;color:var(--muted);letter-spacing:.15em;margin-top:8px}
+  .cd-sep{font-size:clamp(24px,7vw,30px);color:var(--gold-soft);font-weight:300;line-height:1;padding-top:3px}
+  /* 每框第二页：日期/晚宴信息 */
+  .cd-info-big{font-family:Georgia,serif;font-size:clamp(22px,6vw,28px);color:var(--ink);letter-spacing:.04em;margin:6px 0 4px}
+  .cd-info-sub{font-size:12px;color:var(--muted);letter-spacing:.14em;line-height:1.9}
+  .cd-event-note{font-size:11px;color:var(--muted);margin-top:11px}
+  .cd-event-note:empty{display:none}
+  .cd-event-value{font-size:30px;font-weight:300;color:var(--gold);letter-spacing:.08em}
+  .cd-event-value.tbd{color:var(--gold-soft)}
+  /* 圆点 + 滑动提示（常驻可见） */
+  .cd-dots{display:flex;justify-content:center;gap:7px;margin-top:12px}
+  .cd-dot{width:6px;height:6px;border-radius:50%;background:var(--gold-soft);cursor:pointer;transition:background .25s,transform .25s}
+  .cd-dot.active{background:var(--gold);transform:scale(1.35)}
+  .cd-swipe-tip{text-align:center;font-size:10px;color:var(--muted);letter-spacing:.14em;opacity:.7;margin-top:6px}
+
+  /* 主人专属标识（仅解锁后显示） */
+  .host-badge{
+    display:none;margin:0 auto 8px;width:fit-content;
+    font-size:11px;letter-spacing:.18em;color:#b8453a;
+    border:1px solid #b8453a;border-radius:999px;padding:3px 14px;transform:rotate(-2deg);
+  }
+  /* 主人管理面板（仅解锁后显示） */
+  .host-panel{
+    display:none;margin:20px 0 6px;padding:20px;
+    background:linear-gradient(150deg,#fffdf6,#f7efdc);
+    border:1.5px solid var(--gold-soft);border-radius:16px;
+    box-shadow:0 8px 26px rgba(120,90,40,.08);
+  }
+  .host-panel-head{font-family:"Songti SC",STSong,serif;font-size:17px;font-weight:600;color:#7a5c28;letter-spacing:.08em;text-align:center;margin-bottom:14px}
+  .hp-row{display:flex;justify-content:space-between;font-size:13px;color:#5a5140;padding:6px 2px;border-bottom:1px dashed var(--line)}
+  .hp-row b{color:#b8453a}
+  .hp-list{margin-top:12px;display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto}
+  .hp-item{display:flex;justify-content:space-between;font-size:12px;color:#3f3526;padding:4px 6px}
+  .hp-item code{font-family:Georgia,serif;color:#9b7c43;font-size:11px}
+  /* 口令弹层 */
+  .pass-modal{
+    position:fixed;inset:0;z-index:700;display:none;align-items:center;justify-content:center;padding:24px;
+    background:rgba(30,24,16,.6);backdrop-filter:blur(4px);
+  }
+  .pass-modal.open{display:flex}
+  .pass-modal-inner{
+    width:100%;max-width:320px;background:#fffdf7;border:1.5px solid var(--gold-soft);
+    border-radius:16px;padding:26px 22px;text-align:center;box-shadow:0 16px 44px rgba(60,40,15,.25);
+  }
+  .pass-modal-title{font-family:"Songti SC",STSong,serif;font-size:18px;color:#7a5c28;letter-spacing:.1em;margin-bottom:16px}
+  .pass-modal input{
+    width:100%;text-align:center;letter-spacing:.2em;font-size:16px;padding:12px;margin-bottom:8px;
+  }
+  .pass-modal-hint{font-size:11px;color:#b8453a;min-height:16px;margin-bottom:10px}
+  .pass-modal-btns{display:flex;gap:10px;justify-content:center}
+  .pass-modal-btns button{font-size:13px;letter-spacing:.1em;padding:10px 24px;border-radius:10px;cursor:pointer}
+  .pass-modal-btns #passOk{background:linear-gradient(180deg,#d4ad5a,#b8934a);color:#fff;border:none}
+  .pass-modal-btns #passCancel{background:transparent;color:var(--gold);border:1px solid var(--gold-soft)}
+  .pass-modal-btns #confirmNameOk{background:linear-gradient(180deg,#d4ad5a,#b8934a);color:#fff;border:none}
+  .pass-modal-btns #confirmNameCancel{background:transparent;color:var(--gold);border:1px solid var(--gold-soft)}
+  .sheet .tools{flex-wrap:wrap;justify-content:center}
+  .img-modal{
+    position:fixed;inset:0;z-index:600;display:none;flex-direction:column;
+    align-items:center;justify-content:center;padding:18px;
+    background:rgba(30,24,16,.75);backdrop-filter:blur(4px);
+  }
+  .img-modal.open{display:flex}
+  .img-modal-inner{display:flex;flex-direction:column;align-items:center;gap:12px;max-height:92vh}
+  .img-modal-tip{font-size:12px;color:#f7e3a1;letter-spacing:.08em}
+  .img-modal img{max-width:100%;max-height:76vh;overflow-y:auto;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+  .img-modal-close{font-size:12px;letter-spacing:.12em;color:#f7e3a1;background:transparent;border:1px solid #c9a24b;border-radius:999px;padding:8px 24px;cursor:pointer}
+
+  /* 留言墙标题 */
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;margin:44px 0 18px}
+  .section-head h2{font-size:18px;font-weight:600;letter-spacing:.04em}
+  .section-head .count{font-size:12px;color:var(--muted)}
+  .tools{display:flex;gap:8px;margin:-6px 0 16px}
+  .tools button{
+    font-size:11px;font-weight:500;letter-spacing:.06em;
+    background:transparent;color:var(--gold);border:1px solid var(--gold-soft);
+    border-radius:8px;padding:7px 12px;cursor:pointer;transition:background .2s;
+  }
+  .tools button:active{background:rgba(184,155,94,.12)}
+  .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#4caf7d;margin-right:6px;vertical-align:middle}
+
+  /* 留言列表 */
+  .wall{display:flex;flex-direction:column;gap:12px;padding-bottom:8px}
+  .msg{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:16px 18px;animation:rise .45s ease both;
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .msg{display:flex;align-items:baseline;gap:10px;padding:14px 18px}
+  .msg-line{flex:1;line-height:1.65;word-break:break-word}
+  .msg-name{font-size:14px;font-weight:600;color:#7a5c28;margin-right:8px}
+  .msg-text{font-size:14px;color:#3a3833;white-space:pre-wrap}
+  .msg-time{font-size:11px;color:var(--muted);flex:none}
+  .empty{text-align:center;color:var(--muted);font-size:13px;padding:44px 0;border:1px dashed var(--line);border-radius:14px}
+
+  /* 输入区：随页面正常滚动，不再吸底悬浮在最上层 */
+  .composer{
+    position:relative;background:rgba(250,249,246,.97);
+    padding:14px 0 calc(16px + env(safe-area-inset-bottom));margin-top:26px;
+    border-top:1px solid var(--line);
+  }
+  .composer-inner{display:flex;flex-direction:column;gap:10px}
+  .row{display:flex;gap:10px}
+  input,textarea{
+    font-family:inherit;font-size:14px;color:var(--ink);
+    border:1px solid var(--line);border-radius:10px;background:#fff;
+    padding:12px 14px;outline:none;transition:border-color .2s;
+  }
+  input:focus,textarea:focus{border-color:var(--gold)}
+  input{width:100%}
+  textarea{width:100%;resize:none;height:64px}
+  button{
+    font-family:inherit;font-size:14px;font-weight:600;letter-spacing:.08em;
+    background:var(--ink);color:#fff;border:none;border-radius:10px;
+    padding:0 22px;cursor:pointer;transition:opacity .2s;
+  }
+  button:active{opacity:.7}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  /* 发送祝福按钮：收短居中、柔和金色渐变，不刺眼 */
+  #sendBtn{
+    width:56%;min-width:180px;max-width:240px;margin:0 auto;flex:none;
+    height:50px;font-size:16px;letter-spacing:.14em;border-radius:12px;
+    background:linear-gradient(180deg,#d4ad5a,#b8934a);color:#fff;
+    box-shadow:0 4px 14px rgba(184,147,74,.28);
+  }
+  .hint{font-size:11px;color:var(--muted);text-align:center}
+
+  /* 页脚 */
+  footer{text-align:center;margin-top:40px;font-size:11px;color:var(--muted);letter-spacing:.1em}
+  .back-wrap{text-align:center;margin-top:34px}
+  .back-wrap button{
+    font-size:11px;letter-spacing:.12em;color:var(--gold);cursor:pointer;
+    background:transparent;border:1px solid var(--line);border-radius:999px;
+    padding:9px 20px;transition:background .25s,border-color .25s;
+  }
+  .back-wrap button:hover{background:rgba(184,155,94,.1);border-color:var(--gold)}
+
+  /* ===== 封面开场：印章摇晃→裂开→中间切开、两页向左右平推淡开→主页面浮现 ===== */
+  .envelope-screen{
+    position:fixed;inset:0;z-index:100;overflow:hidden;
+    background:transparent;
+    transition:opacity 1.2s ease 1.4s;
+  }
+  .envelope-screen.open{opacity:0;pointer-events:none}
+  .envelope-screen.returning{transition:none;opacity:1;pointer-events:auto}
+  .env-top{position:absolute;top:9%;left:0;right:0;z-index:8;
+    font-size:11px;letter-spacing:.34em;color:#b89b5e;text-transform:uppercase;
+    text-align:center;transition:opacity .6s}
+  .envelope-screen.broken .env-top{opacity:0}
+
+  .invite{
+    position:absolute;inset:0;width:100%;height:100%;
+  }
+  /* 中间切开的两半，纯平面向左右推开，不做任何 3D 翻转或卷收 */
+  .door{
+    position:absolute;top:0;width:50%;height:100%;z-index:2;
+    overflow:hidden;
+    background:radial-gradient(circle at 50% 50%,rgba(212,180,106,.07),transparent 72%),
+               linear-gradient(145deg,#2a241b,#14110d);
+    box-shadow:inset 0 0 0 1px rgba(184,155,94,.14);
+    transition:transform 1.6s cubic-bezier(.4,0,.2,1), opacity 1.5s ease .3s;
+    will-change:transform;
+  }
+  /* 推开的柔和边影 */
+  .door::before{
+    content:"";position:absolute;inset:0;z-index:7;pointer-events:none;
+    opacity:0;transition:opacity 1.1s ease;
+  }
+  .door-left::before{background:linear-gradient(270deg,transparent 70%,rgba(0,0,0,.35) 100%)}
+  .door-right::before{background:linear-gradient(90deg,transparent 70%,rgba(0,0,0,.35) 100%)}
+  .envelope-screen.open .door::before{opacity:1}
+  .door::after{
+    content:"";position:absolute;top:22px;bottom:22px;width:calc(100% - 44px);
+    border:1px solid rgba(212,180,106,.45);pointer-events:none;
+  }
+  .door-left::after{left:22px;border-right:none}
+  .door-right::after{right:22px;border-left:none}
+  /* 中间切口阴影 */
+  .spine{
+    position:absolute;top:0;bottom:0;left:50%;width:28px;z-index:4;
+    transform:translateX(-50%);pointer-events:none;transition:opacity .8s ease;
+    background:linear-gradient(90deg,transparent,rgba(0,0,0,.5) 44%,rgba(212,180,106,.16) 50%,rgba(0,0,0,.5) 56%,transparent);
+  }
+  .envelope-screen.open .spine{opacity:0}
+  /* 两页从中间向两侧平推淡开 */
+  .door-left{left:0}
+  .door-right{right:0}
+  .envelope-screen.open .door-left{transform:translateX(-100%);opacity:0}
+  .envelope-screen.open .door-right{transform:translateX(100%);opacity:0}
+
+  /* 火漆印：先像被外力碰到一样摇晃 */
+  .wax{
+    position:absolute;top:50%;left:50%;z-index:6;transform:translate(-50%,-50%);
+    width:64px;height:64px;cursor:pointer;
+  }
+  .wax.shaking{animation:waxShake .55s cubic-bezier(.36,.07,.19,.97) both}
+  @keyframes waxShake{
+    0%{transform:translate(-50%,-50%) rotate(0)}
+    14%{transform:translate(-50%,-50%) rotate(-15deg) translateX(-3px)}
+    30%{transform:translate(-50%,-50%) rotate(13deg) translateX(3px)}
+    46%{transform:translate(-50%,-50%) rotate(-10deg) translateX(-2px)}
+    62%{transform:translate(-50%,-50%) rotate(7deg) translateX(1px)}
+    78%{transform:translate(-50%,-50%) rotate(-4deg)}
+    100%{transform:translate(-50%,-50%) rotate(0)}
+  }
+  .wax-half{
+    position:absolute;inset:0;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#c0392b,#8e2318 70%,#5e140c);
+    border:2px solid #d4b46a;
+    box-shadow:0 6px 20px rgba(0,0,0,.55), inset 0 2px 5px rgba(255,255,255,.18), 0 0 0 3px rgba(212,180,106,.25);
+    transition:transform .55s cubic-bezier(.4,0,.2,1), opacity .55s ease;
+  }
+  /* 不规则锯齿裂纹：两瓣共用同一条歪扭折线，非直线对半 */
+  .wax-l{clip-path:polygon(0 0, 53% 0, 44% 12%, 58% 25%, 46% 39%, 55% 53%, 41% 68%, 54% 83%, 47% 100%, 0 100%)}
+  .wax-r{clip-path:polygon(53% 0, 100% 0, 100% 100%, 47% 100%, 54% 83%, 41% 68%, 55% 53%, 46% 39%, 58% 25%, 44% 12%)}
+  .wax-half span{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    font-family:"STHeiti Medium",serif;font-size:25px;font-weight:600;
+    color:#f0d48a;text-shadow:0 1px 3px rgba(0,0,0,.4);
+  }
+  .wax:active .wax-l{transform:translateX(-2px)}
+  .wax:active .wax-r{transform:translateX(2px)}
+  .envelope-screen.broken .wax-l{transform:translate(-30px,-10px) rotate(-26deg);opacity:0}
+  .envelope-screen.broken .wax-r{transform:translate(33px,6px) rotate(17deg);opacity:0}
+
+  .env-tap{position:absolute;bottom:9%;left:0;right:0;z-index:8;
+    font-size:11px;letter-spacing:.22em;color:#8a7b60;text-align:center;
+    animation:breathe 2.4s ease-in-out infinite;transition:opacity .5s}
+  @keyframes breathe{0%,100%{opacity:.45}50%{opacity:1}}
+  .envelope-screen.broken .env-tap{opacity:0}
+
+  /* ===== 封面：满铺云锦纹样 + 横竖斜排布文字 ===== */
+  .door-pattern{
+    position:absolute;inset:0;width:100%;height:100%;
+    opacity:.07;pointer-events:none;
+  }
+  .cover-text{position:absolute;z-index:3;color:#d4b46a;pointer-events:none;
+    transition:opacity .45s}
+  .envelope-screen.broken .cover-text{opacity:0}
+  .cover-vertical{
+    top:18%;left:22%;writing-mode:vertical-rl;
+    font-family:"STHeiti Medium",serif;font-size:24px;font-weight:600;
+    letter-spacing:.32em;opacity:.85;
+  }
+  .cover-vertical-en{
+    top:18%;right:20%;writing-mode:vertical-rl;
+    font-family:Georgia,serif;font-size:12px;letter-spacing:.38em;
+    text-transform:uppercase;opacity:.65;
+  }
+  .cover-slant{
+    top:14%;left:50%;transform:rotate(-28deg);
+    font-family:Georgia,serif;font-size:11px;letter-spacing:.26em;
+    text-transform:uppercase;opacity:.5;white-space:nowrap;
+  }
+  .cover-slant-b{
+    bottom:18%;right:8%;transform:rotate(-32deg);
+    font-family:Georgia,serif;font-size:10px;letter-spacing:.24em;
+    text-transform:uppercase;opacity:.45;white-space:nowrap;
+  }
+  .cover-stamp{
+    top:50%;left:50%;width:184px;height:184px;
+    transform:translate(-50%,-50%);opacity:.82;
+    z-index:3;pointer-events:none;
+  }
+  .cover-stamp svg{width:100%;height:100%;display:block;overflow:visible}
+  .cover-stamp .st-ring{fill:none;stroke:rgba(212,180,106,.55);stroke-width:1.2}
+  .cover-stamp .st-txt{font-family:Georgia,"Songti SC",serif;font-size:14px;fill:#d4b46a}
+  .cover-sub{
+    top:46%;left:22%;text-align:left;
+    font-family:Georgia,serif;font-size:12px;letter-spacing:.36em;
+    text-transform:uppercase;opacity:.7;white-space:nowrap;
+  }
+
+  /* ===== 南京地标线稿（封面双开门 + 主页面淡水印）===== */
+  .nj-defs{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+  .nj-art{
+    fill:none;stroke-width:1.1;
+    vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;
+  }
+  .door-art{
+    position:absolute;bottom:0;left:0;width:100%;height:auto;display:block;
+    opacity:.5;stroke:#d4b46a;pointer-events:none;
+  }
+  /* 两页封面上的南京图案点缀（错落非对称） */
+  .door-motif{position:absolute;stroke:#d4b46a;opacity:.48;pointer-events:none;display:block}
+  .door-left .dm-cloud{top:9%;left:13%;width:70px;height:70px}
+  .door-left .dm-plum{top:30%;left:34%;width:46px;height:46px;transform:rotate(-18deg)}
+  .door-left .dm-leaf{top:50%;left:14%;width:56px;height:56px;transform:rotate(24deg)}
+  .door-right .dm-plum{top:15%;right:24%;width:50px;height:50px;transform:rotate(14deg)}
+  .door-right .dm-leaf{top:36%;right:14%;width:58px;height:58px;transform:rotate(-20deg)}
+  .door-right .dm-boat{bottom:30%;right:12%;width:124px;height:auto}
+  .door-right .dm-cloud{bottom:14%;right:9%;width:58px;height:58px;opacity:.32}
+  .nj-watermark{
+    position:fixed;inset:0;z-index:0;
+    display:flex;flex-direction:column;justify-content:space-between;
+    padding:6vh 0;pointer-events:none;opacity:.18;overflow:hidden;
+  }
+  .nj-watermark svg{width:100%;height:auto;display:block;stroke:#b89b5e;flex:0 0 auto}
+  /* 祝福留言墙装饰带 */
+  .nj-band{
+    margin:2px -22px 6px;opacity:.32;pointer-events:none;overflow:hidden;
+  }
+  .nj-band svg{width:100%;height:auto;display:block;stroke:#b89b5e}
+  /* 主页面标题下方的南京天际线装饰带 */
+  .nj-inner{
+    margin:10px -22px 0;opacity:.4;pointer-events:none;overflow:hidden;
+  }
+  .nj-inner svg{width:100%;height:auto;display:block;stroke:#b89b5e}
+  .nj-caption{
+    text-align:center;font-size:10px;letter-spacing:.32em;color:var(--gold);
+    margin-top:-2px;text-transform:uppercase;
+  }
+  /* 南京装饰图案：梅花 / 梧桐叶 / 云锦回纹 / 秦淮画舫 */
+  .nj-scatter{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;opacity:.38}
+  .nj-scatter svg{position:absolute;display:block;stroke:#b89b5e}
+  .nj-scatter .s-plum1{width:40px;top:13%;left:4%;transform:rotate(-14deg)}
+  .nj-scatter .s-plum2{width:30px;top:52%;right:5%;transform:rotate(18deg)}
+  .nj-scatter .s-plum3{width:36px;bottom:12%;left:6%;transform:rotate(-8deg)}
+  .nj-scatter .s-leaf1{width:44px;top:30%;right:4%;transform:rotate(22deg)}
+  .nj-scatter .s-leaf2{width:38px;bottom:24%;right:6%;transform:rotate(-25deg)}
+  .nj-scatter .s-cloud1{width:70px;top:5%;right:4%}
+  .nj-scatter .s-cloud2{width:70px;bottom:4%;left:3%;transform:rotate(180deg)}
+  .nj-head-plum{width:26px;height:26px;stroke:#b89b5e;opacity:.85;flex:0 0 auto}
+  .nj-head-row{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:2px}
+  .nj-boat{width:150px;height:auto;display:block;margin:14px auto 0;stroke:#b89b5e;opacity:.68}
+  .wrap{position:relative;z-index:1}
+
+  /* ===== 给来宾的一段话 ===== */
+  .letter{margin:4px 0 18px;text-align:center;position:relative;z-index:1}
+  .letter-cn{font-size:14px;color:#5a5140;line-height:2;letter-spacing:.06em}
+  .letter-en{font-family:Georgia,serif;font-style:italic;font-size:12px;color:var(--muted);line-height:1.7;margin-top:10px;letter-spacing:.02em}
+  .letter-sign{font-family:Georgia,serif;font-size:11px;color:var(--gold);letter-spacing:.2em;margin-top:12px}
+
+  /* ===== 生日宴详情卡片 ===== */
+  .details{
+    position:relative;z-index:1;margin:6px 0 26px;
+    border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.82);
+    padding:20px 22px;backdrop-filter:blur(6px);
+  }
+  .details-head{
+    font-size:12px;color:var(--gold);letter-spacing:.24em;text-align:center;
+    margin-bottom:16px;text-transform:uppercase;
+  }
+  .detail-row{
+    display:flex;align-items:baseline;justify-content:space-between;
+    padding:10px 0;border-top:1px dashed var(--line);
+  }
+  .detail-row:first-of-type{border-top:none}
+  .details-soft{text-align:center;padding:4px 6px 2px}
+  .details-soft-cn{font-size:14px;color:var(--ink);line-height:2;letter-spacing:.06em}
+  .details-soft-en{font-family:Georgia,serif;font-style:italic;font-size:11px;color:var(--muted);line-height:1.7;margin-top:8px;letter-spacing:.02em}
+  .detail-k{font-size:12px;color:var(--muted);letter-spacing:.08em}
+  .detail-k small{display:block;font-family:Georgia,serif;font-size:9px;letter-spacing:.14em;opacity:.75;margin-top:2px}
+  .detail-v{font-size:15px;color:var(--ink);font-weight:500;text-align:right}
+  .detail-v small{display:block;font-family:Georgia,serif;font-size:10px;color:var(--gold);font-weight:400;letter-spacing:.05em;margin-top:2px}
+  .schedule-empty{min-height:72px}
+
+  /* 平时不显示任何留言信息：留言墙只在送祝福表情结束后以弹层出现 */
+  .section-head,.nj-band,.nj-boat{display:none!important}
+
+  /* 发送祝福后才出现的查看留言入口，带箭头指示 */
+  .wall-entry{text-align:center;margin:12px 0 2px;display:none}
+  .wall-entry.show{display:block;animation:rise .5s ease both}
+  .wall-entry button{
+    font-size:13px;letter-spacing:.1em;color:var(--gold);cursor:pointer;
+    background:transparent;border:1px solid var(--gold-soft);border-radius:999px;
+    padding:9px 22px;transition:background .2s;
+  }
+  .wall-entry button:hover{background:rgba(184,155,94,.1)}
+  .wall-entry .wall-arrow{display:inline-block;animation:arrowBounce 1.4s ease-in-out infinite}
+  @keyframes arrowBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+
+  /* 表情结束后弹出的留言小屏：从上到下浏览 */
+  .sheet-mask{
+    position:fixed;inset:0;z-index:300;display:none;
+    background:rgba(40,32,20,.45);backdrop-filter:blur(3px);
+    align-items:center;justify-content:center;padding:18px;
+  }
+  .sheet-mask.open{display:flex;animation:sheetFade .28s ease both}
+  @keyframes sheetFade{from{opacity:0}to{opacity:1}}
+  .sheet{
+    width:100%;max-width:420px;max-height:78vh;display:flex;flex-direction:column;
+    background:#faf7f0;border:1px solid var(--gold-soft);border-radius:20px;
+    box-shadow:0 20px 60px rgba(60,40,15,.28);padding:20px 20px 16px;
+    animation:sheetUp .38s cubic-bezier(.2,1.2,.4,1) both;
+  }
+  @keyframes sheetUp{from{transform:translateY(26px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .sheet-title{
+    font-family:"Songti SC",STSong,serif;font-size:18px;font-weight:600;
+    color:#7a5c28;letter-spacing:.04em;
+  }
+  .sheet-close{
+    background:transparent;border:none;color:var(--muted);font-size:18px;
+    cursor:pointer;padding:2px 6px;line-height:1;
+  }
+  .sheet-sub{font-size:11px;color:var(--muted);letter-spacing:.08em;margin:6px 0 12px}
+  .sheet .tools{margin:0 0 12px}
+  .sheet .wall{overflow-y:auto;flex:1;padding-right:4px;margin:0;-webkit-overflow-scrolling:touch}
+  .sheet-foot{text-align:center;margin-top:14px}
+  .sheet-foot button{
+    font-size:13px;letter-spacing:.12em;
+    background:linear-gradient(180deg,#d4ad5a,#b8934a);color:#fff;
+    border-radius:10px;padding:10px 28px;
+  }
+
+  /* ===== 确认参加 + 放大的生日参与凭证弹层 ===== */
+  /* 页面内「确认参加」入口 */
+  .confirm-cta{
+    position:relative;margin:28px 0 30px;padding:28px 20px 26px;text-align:center;
+    background:linear-gradient(150deg,#fffdf6,#f7efdc);
+    border:1.5px solid var(--gold-soft);border-radius:16px;overflow:hidden;
+    box-shadow:0 8px 26px rgba(120,90,40,.08);
+  }
+  .confirm-cta::before{
+    content:"";position:absolute;inset:7px;border:1px dashed rgba(184,155,94,.5);border-radius:11px;pointer-events:none;
+  }
+  .confirm-cta-en{font-family:Georgia,serif;font-size:10px;letter-spacing:.3em;color:var(--gold)}
+  .confirm-cta-title{font-family:"Songti SC",STSong,serif;font-size:24px;font-weight:600;color:#b8453a;letter-spacing:.1em;margin:8px 0 4px}
+  .confirm-cta-sub{font-size:12px;color:var(--muted);letter-spacing:.06em}
+  .confirm-btn{
+    margin-top:18px;font-size:16px;font-weight:600;letter-spacing:.18em;color:#fff;
+    background:linear-gradient(180deg,#d4ad5a,#b8934a);border:none;border-radius:12px;
+    padding:14px 46px;cursor:pointer;box-shadow:0 6px 18px rgba(184,147,74,.3);
+  }
+  .confirm-btn:active{opacity:.85}
+  /* 放大生日凭证弹层 */
+  .pass-view{
+    position:fixed;inset:0;z-index:650;display:none;flex-direction:column;
+    align-items:center;justify-content:center;padding:28px;text-align:center;
+    background:radial-gradient(circle at 50% 30%,rgba(255,253,246,.96),rgba(240,228,203,.96));
+    backdrop-filter:blur(4px);
+  }
+  .pass-view.open{display:flex;animation:sheetFade .45s ease both}
+  .pass-card-big{
+    width:100%;max-width:410px;position:relative;
+    background:linear-gradient(160deg,#fffdf7,#faf3e2);
+    border:2px solid var(--gold);border-radius:22px;padding:36px 26px 30px;
+    box-shadow:0 20px 60px rgba(90,60,20,.2),0 0 0 8px rgba(255,255,255,.55);
+  }
+  .pass-card-big::before{
+    content:"";position:absolute;inset:9px;border:1px dashed rgba(184,155,94,.55);border-radius:15px;pointer-events:none;
+  }
+  .pass-en{font-family:Georgia,serif;font-size:11px;letter-spacing:.28em;color:var(--gold)}
+  .pass-title{font-family:"Songti SC",STSong,serif;font-size:26px;font-weight:600;color:#7a5c28;letter-spacing:.1em;margin:10px 0 2px}
+  .pass-stamp{
+    width:96px;height:96px;margin:14px auto 6px;border:2.5px solid #b8453a;border-radius:50%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    color:#b8453a;transform:rotate(-10deg);box-shadow:inset 0 0 0 4px rgba(184,69,58,.1);
+  }
+  .pass-stamp b{font-family:"Songti SC",STSong,serif;font-size:20px;letter-spacing:.08em}
+  .pass-stamp span{font-family:Georgia,serif;font-size:8px;letter-spacing:.14em;margin-top:2px}
+  .pass-rule{height:1px;background:linear-gradient(90deg,transparent,var(--gold-soft),transparent);margin:16px 0}
+  .pass-code-label{font-size:12px;color:var(--muted);letter-spacing:.1em}
+  .pass-code{font-family:Georgia,serif;font-size:34px;font-weight:700;color:#3f3526;letter-spacing:.16em;margin:8px 0 4px}
+  .pass-meta{font-family:"Songti SC",STSong,serif;font-size:13px;color:#7a5c28;letter-spacing:.06em;margin-top:10px;line-height:1.8}
+  .pass-note{font-size:11px;color:var(--gold);text-align:center;margin-top:10px;letter-spacing:.06em}
+  .pass-done{
+    margin-top:22px;font-size:12px;letter-spacing:.12em;color:var(--gold);
+    background:transparent;border:1px solid var(--gold-soft);border-radius:999px;padding:9px 26px;cursor:pointer;
+  }
+  .pass-done:hover{background:rgba(184,155,94,.1)}
+
+  /* ===== 到场凭证：扫码独立全屏页（签到感） ===== */
+  .arrival-view{
+    position:fixed;inset:0;z-index:500;display:none;flex-direction:column;
+    align-items:center;justify-content:center;padding:28px;
+    background:radial-gradient(circle at 50% 30%,#fffdf6 0%,#f6eedb 62%,#efe3c8 100%);
+    text-align:center;
+  }
+  .arrival-view.open{display:flex;animation:sheetFade .5s ease both}
+  .arrival-inner{
+    width:100%;max-width:400px;position:relative;
+    background:linear-gradient(160deg,#fffdf7,#faf3e2);
+    border:2px solid var(--gold);border-radius:22px;padding:34px 26px 30px;
+    box-shadow:0 20px 60px rgba(90,60,20,.2),0 0 0 8px rgba(255,255,255,.55);
+  }
+  .arrival-inner::before{
+    content:"";position:absolute;inset:9px;border:1px dashed rgba(184,155,94,.55);border-radius:15px;pointer-events:none;
+  }
+  .arrival-eyebrow{font-family:Georgia,serif;font-size:11px;letter-spacing:.3em;color:var(--gold)}
+  .arrival-welcome{font-family:"Songti SC",STSong,serif;font-size:22px;font-weight:600;color:#3f3526;letter-spacing:.08em;margin:16px 0 4px;line-height:1.5}
+  .arrival-name{font-family:"Snell Roundhand",cursive;font-size:34px;color:#7a5c28;margin:2px 0 14px}
+  .arrival-badge{
+    display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
+    width:118px;height:118px;border:2.5px solid #b8453a;border-radius:50%;
+    color:#b8453a;margin:6px auto 14px;transform:rotate(-8deg);
+    box-shadow:inset 0 0 0 4px rgba(184,69,58,.12);
+  }
+  .arrival-badge b{font-family:"Songti SC",STSong,serif;font-size:20px;letter-spacing:.1em}
+  .arrival-badge span{font-family:Georgia,serif;font-size:8px;letter-spacing:.16em;margin-top:3px}
+  .arrival-line{height:1px;background:linear-gradient(90deg,transparent,var(--gold-soft),transparent);margin:12px 0}
+  .arrival-info{font-family:"Songti SC",STSong,serif;font-size:14px;color:#7a5c28;letter-spacing:.08em;line-height:1.9}
+  .arrival-info small{display:block;font-family:Georgia,serif;font-size:10px;color:var(--muted);letter-spacing:.14em}
+  .arrival-go{
+    margin-top:22px;font-size:12px;letter-spacing:.12em;color:var(--gold);
+    background:transparent;border:1px solid var(--gold-soft);border-radius:999px;padding:9px 22px;cursor:pointer;
+  }
+  .arrival-go:hover{background:rgba(184,155,94,.1)}
+
+  /* ===== B/C 全屏视图共享样式（到场证明 & 倒计时） ===== */
+  .alt-view{
+    position:fixed;inset:0;z-index:460;display:none;flex-direction:column;
+    align-items:center;justify-content:center;padding:26px 18px;text-align:center;
+    background:radial-gradient(circle at 50% 28%,#fffdf6 0%,#faf2e0 55%,#f3e6cb 100%);
+    overflow-y:auto;
+  }
+  .alt-view.open{display:flex;animation:sheetFade .45s ease both}
+  .av-decor{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  .av-decor svg{position:absolute}
+  .av-balloon-l{top:-8px;left:-12px;width:150px;height:210px;animation:avFloat 6s ease-in-out infinite}
+  .av-balloon-r{top:-4px;right:-16px;width:150px;height:210px;animation:avFloat 7s ease-in-out infinite reverse}
+  .av-stream{top:6px;left:50%;transform:translateX(-50%);width:320px;height:70px;opacity:.85}
+  .av-star-a{bottom:14%;left:7%;width:40px;height:40px;opacity:.7;animation:avTwinkle 3s ease-in-out infinite}
+  .av-star-b{bottom:10%;right:8%;width:34px;height:34px;opacity:.7;animation:avTwinkle 3.6s ease-in-out infinite reverse}
+  @keyframes avFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}
+  @keyframes avTwinkle{0%,100%{opacity:.45;transform:scale(.9)}50%{opacity:.9;transform:scale(1.12)}}
+  @keyframes avPop{0%{transform:scale(1)}45%{transform:scale(1.13)}100%{transform:scale(1)}}
+  .av-stage{position:relative;z-index:1;width:100%;display:flex;justify-content:center}
+  .av-card{
+    width:100%;max-width:410px;position:relative;
+    background:linear-gradient(160deg,#fffdf8,#fbf4e4);
+    border:2px solid #b89b5e;border-radius:22px;padding:30px 22px 26px;
+    box-shadow:0 20px 60px rgba(90,60,20,.2),0 0 0 8px rgba(255,255,255,.55);
+  }
+  .av-card::before{content:"";position:absolute;inset:9px;border:1px dashed rgba(184,155,94,.55);border-radius:15px;pointer-events:none}
+  .av-lanterns{position:absolute;top:-6px;left:0;right:0;display:flex;justify-content:center;gap:130px;pointer-events:none}
+  .av-lanterns svg{width:32px;height:50px}
+  .av-eyebrow{font-family:Georgia,serif;font-size:11px;letter-spacing:.28em;color:#9b7c43;margin-bottom:10px}
+  .av-hl{color:#b8453a}
+  .av-name{font-family:"Snell Roundhand",cursive;font-size:36px;color:#7a5c28;margin:2px 0 6px}
+  .av-welcome{font-family:"Songti SC",STSong,serif;font-size:20px;font-weight:600;color:#3f3526;letter-spacing:.06em;margin:16px 0 4px;line-height:2}
+  .av-badge{
+    display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
+    width:118px;height:118px;border:2.5px solid #b8453a;border-radius:50%;
+    color:#b8453a;margin:8px auto 14px;transform:rotate(-8deg);
+    box-shadow:inset 0 0 0 4px rgba(184,69,58,.12);
+  }
+  .av-badge b{font-family:"Songti SC",STSong,serif;font-size:20px;letter-spacing:.1em}
+  .av-badge span{font-family:Georgia,serif;font-size:8px;letter-spacing:.16em;margin-top:3px}
+  .av-line{height:1px;background:linear-gradient(90deg,transparent,#d9c9a3,transparent);margin:12px 0}
+  .av-info{font-family:"Songti SC",STSong,serif;font-size:14px;color:#7a5c28;letter-spacing:.08em;line-height:1.9}
+  .av-info small{display:block;font-family:Georgia,serif;font-size:10px;color:#8a8780;letter-spacing:.14em}
+  .av-card footer{margin-top:20px;font-family:Georgia,serif;font-size:10px;letter-spacing:.2em;color:#b89b5e}
+  .av-title{font-family:"Songti SC",STSong,serif;font-size:17px;color:#3f3526;letter-spacing:.08em;margin:2px 0 18px}
+  .av-timer{display:flex;justify-content:center;gap:8px;margin:0 auto}
+  .av-unit{flex:1;min-width:0;background:linear-gradient(180deg,#fffdf7,#f7eed9);border:1px solid #d9c9a3;border-radius:12px;padding:12px 4px 10px;box-shadow:0 4px 12px rgba(120,90,40,.07)}
+  .av-num{font-family:Georgia,"Times New Roman",serif;font-size:34px;font-weight:700;color:#b8453a;line-height:1.1;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+  .av-num.av-pulse{animation:avPop .35s ease}
+  .av-ulabel{font-family:"Songti SC",STSong,serif;font-size:11px;color:#9b7c43;letter-spacing:.14em;margin-top:6px}
+  .av-enlabel{font-family:Georgia,serif;font-size:7px;color:#b89b5e;letter-spacing:.16em;margin-top:2px}
+  .av-arrived{display:none}.av-arrived.show{display:block}
+  .av-arrived-txt{font-family:"Songti SC",STSong,serif;font-size:26px;font-weight:600;color:#b8453a;letter-spacing:.1em;margin:14px 0}
+  .av-cta{
+    display:inline-block;margin:16px auto 4px;text-decoration:none;
+    font-size:14px;font-weight:600;letter-spacing:.16em;color:#f3e6cc;
+    background:linear-gradient(180deg,#c9a45c,#9c7a3c);
+    border:1px solid #e3bd70;border-radius:999px;padding:11px 34px;
+    box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer;
+  }
+  .av-cta:active{opacity:.85}
+  .av-stamp{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:74px;height:74px;border:2px solid #b8453a;border-radius:50%;color:#b8453a;margin:18px auto 8px;transform:rotate(-9deg);box-shadow:inset 0 0 0 3px rgba(184,69,58,.1)}
+  .av-stamp b{font-family:"Songti SC",STSong,serif;font-size:16px;letter-spacing:.08em}
+  .av-stamp span{font-family:Georgia,serif;font-size:7px;letter-spacing:.14em;margin-top:2px}
+
+  /* ===== B 视图：黑胶唱片机 + 登机牌元素 ===== */
+  .tt-boarding{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:3px}
+  .tt-boarding svg{width:22px;height:22px;flex:none}
+  .tt-eyebrow{font-family:Georgia,serif;font-size:11px;letter-spacing:.24em;color:#9b7c43}
+  .tt-flight{font-family:Georgia,serif;font-size:10px;letter-spacing:.22em;color:#b89b5e;margin-bottom:10px}
+  .tt-board{
+    position:relative;width:250px;height:250px;margin:4px auto 18px;border-radius:20px;
+    background:linear-gradient(145deg,#f5ecd8,#e4d4b0);
+    border:2px solid #b89b5e;
+    box-shadow:0 12px 30px rgba(90,60,20,.22),inset 0 0 0 6px rgba(255,255,255,.45);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .tt-disc{
+    position:absolute;left:22px;top:22px;width:206px;height:206px;border-radius:50%;
+    background:
+      repeating-radial-gradient(circle at center, #2a241e 0 2px, #352d25 2px 3.2px, #2a241e 3.2px 5px);
+    box-shadow:0 4px 18px rgba(0,0,0,.35),inset 0 0 0 3px #1b1713;
+    animation:ttSpin 11s linear infinite;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .tt-disc::after{
+    content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
+    background:conic-gradient(from 210deg,transparent 0 55deg,rgba(255,255,255,.13) 90deg,transparent 125deg 360deg);
+  }
+  .tt-label{
+    position:relative;z-index:2;width:82px;height:82px;border-radius:50%;
+    background:radial-gradient(circle at 40% 35%,#d35548,#b8453a);
+    border:2px solid #e6c987;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    color:#fff;box-shadow:0 0 0 4px rgba(230,201,135,.28);
+  }
+  .tt-label b{font-family:Georgia,serif;font-size:14px;letter-spacing:.06em}
+  .tt-label span{font-family:"Songti SC",STSong,serif;font-size:10px;letter-spacing:.08em;margin-top:2px}
+  .tt-arm{
+    position:absolute;right:18px;top:26px;width:6px;height:150px;z-index:3;
+    background:linear-gradient(90deg,#c9a24b,#e6c987,#a07a2e);
+    border-radius:3px;transform-origin:top center;transform:rotate(22deg);
+    box-shadow:0 2px 6px rgba(0,0,0,.25);
+  }
+  .tt-arm::after{
+    content:"";position:absolute;bottom:-6px;left:-5px;width:16px;height:14px;border-radius:3px;
+    background:#3a3228;border:1px solid #c9a24b;
+  }
+  .tt-pivot{
+    position:absolute;right:12px;top:16px;width:22px;height:22px;border-radius:50%;z-index:4;
+    background:linear-gradient(145deg,#e6c987,#a07a2e);border:2px solid #8a6a32;
+  }
+  @keyframes ttSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+  /* ===== B 视图锁定态：10月1日前保持神秘 ===== */
+  .av-locked{display:block}
+  .av-unlocked{display:none}
+  .av-seal{
+    width:120px;height:120px;border-radius:50%;margin:24px auto 20px;
+    border:2px solid #c9a24b;
+    background:radial-gradient(circle at 40% 35%,#3a2c1e,#18120e);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 0 7px rgba(201,162,91,.12),inset 0 0 0 6px rgba(201,162,91,.18);
+  }
+  .av-seal b{font-family:Georgia,serif;font-size:46px;color:#e3bd70;line-height:1}
+  .av-lock-date{font-family:Georgia,serif;font-size:13px;letter-spacing:.22em;color:#c9a24b;margin:8px 0 4px}
+  /* ===== 送祝福后的庆祝反馈层 ===== */
+  .fx-layer{position:fixed;inset:0;z-index:200;pointer-events:none;overflow:hidden}
+  .sticker-pop{
+    position:absolute;left:50%;top:44%;z-index:5;
+    transform:translate(-50%,-50%) scale(.4) rotate(-8deg);
+    opacity:0;display:flex;flex-direction:column;align-items:center;gap:10px;
+    transition:transform .55s cubic-bezier(.2,1.5,.4,1), opacity .35s ease;
+  }
+  .sticker-pop.show{transform:translate(-50%,-50%) scale(1) rotate(0);opacity:1}
+  .sticker-pop.hide{transform:translate(-50%,-58%) scale(.9);opacity:0;transition:transform .5s ease,opacity .5s ease}
+  .sticker-art{
+    width:136px;height:136px;border-radius:26px;
+    background:linear-gradient(150deg,#fffdf6,#f6ecd6);
+    border:2px solid var(--gold-soft);
+    box-shadow:0 14px 40px rgba(90,60,20,.18), 0 0 0 6px rgba(255,255,255,.5);
+    display:flex;align-items:center;justify-content:center;
+    animation:stickerBob 1.6s ease-in-out infinite;
+  }
+  @keyframes stickerBob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
+  .sticker-art svg{width:106px;height:106px}
+  .sticker-bubble{
+    background:#fff;border:1px solid var(--line);border-radius:16px;
+    padding:10px 18px;font-size:14px;color:#7a5c28;letter-spacing:.05em;
+    box-shadow:0 6px 20px rgba(90,60,20,.12);position:relative;text-align:center;
+    max-width:280px;
+  }
+  .sticker-bubble::before{
+    content:"";position:absolute;top:-7px;left:50%;transform:translateX(-50%) rotate(45deg);
+    width:12px;height:12px;background:#fff;border-left:1px solid var(--line);border-top:1px solid var(--line);
+  }
+  .confetti-piece{position:absolute;top:-24px;width:9px;height:14px;border-radius:2px;opacity:.95;will-change:transform}
+  @keyframes confettiFall{
+    0%{transform:translateY(0) rotate(0deg);opacity:1}
+    100%{transform:translateY(105vh) rotate(720deg);opacity:.2}
+  }
+  .float-emoji{position:absolute;bottom:14%;font-size:26px;opacity:0;will-change:transform}
+  @keyframes emojiRise{
+    0%{transform:translateY(0) scale(.6) rotate(0);opacity:0}
+    15%{opacity:1}
+    100%{transform:translateY(-62vh) scale(1.25) rotate(24deg);opacity:0}
+  }
+  #sendBtn.sent{background:linear-gradient(180deg,#8fb89c,#6f9c80);color:#fff;box-shadow:0 4px 14px rgba(111,156,128,.28)}
+
+  /* ===== 主题覆盖：黑金质感版（深棕酒红底＋亮金文字，成熟有质感） ===== */
+  :root{
+    --bg:#18120e;
+    --ink:#f3e6cc;
+    --muted:#b9a27e;
+    --line:#4a3a26;
+    --gold:#e3bd70;
+    --gold-soft:#8f7240;
+    --card:#241b14;
+  }
+  body{
+    background:radial-gradient(circle at 50% 0%,#2d2018 0%,#1c1410 48%,#120d0a 100%);
+    background-attachment:fixed;
+  }
+  h1{
+    background:linear-gradient(180deg,#fff4d6 0%,#f0ca78 38%,#c8963f 72%,#8c6023 100%);
+    -webkit-text-stroke:.4px rgba(240,200,120,.25);
+    filter:drop-shadow(0 2px 6px rgba(230,180,90,.28));
+  }
+  .sub{color:#d9b26a}
+  .cd-box{background:linear-gradient(150deg,rgba(42,32,23,.92),rgba(28,21,15,.95));border-color:#6b5330;box-shadow:0 8px 26px rgba(0,0,0,.45),0 1px 0 rgba(230,190,110,.12) inset}
+  .cd-box::before{background:linear-gradient(90deg,transparent,#c9a24b,transparent);width:80px;height:1.5px}
+  .cd-num{color:#f3e6cc}
+  .cd-info-big{color:#f3e6cc}
+  .cd-event-value{color:#e8b95e}
+  .cd-event-value.tbd{color:#a88a56}
+  .nj-cd-water{stroke:#c9a24b;opacity:.14}
+  .confirm-cta{background:linear-gradient(150deg,#2b2016,#1e1610);border-color:#8f7240;box-shadow:0 8px 28px rgba(0,0,0,.4)}
+  .confirm-cta-title{color:#e8b95e}
+  .confirm-cta-sub,.confirm-cta-en{color:#b9a27e}
+  .confirm-btn{background:linear-gradient(180deg,#e6c172,#b8873a);box-shadow:0 6px 20px rgba(200,150,60,.3)}
+  .pass-card-big{background:linear-gradient(160deg,#2b2016,#1c150f);border-color:#c9a24b;box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 0 8px rgba(230,190,110,.08)}
+  .pass-card-big::before{border-color:rgba(201,162,91,.45)}
+  .pass-title,.pass-meta{color:#e3bd70}
+  .pass-code{color:#f3e6cc}
+  .pass-code-label,.pass-note{color:#b9a27e}
+  .pass-stamp{border-color:#d94b3d;color:#e06050}
+  .pass-done{color:#e3bd70;border-color:#8f7240}
+  .sheet{background:linear-gradient(160deg,#2b2016,#1c150f);border-color:#c9a24b;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .sheet-title{color:#e3bd70}
+  .sheet-sub{color:#b9a27e}
+  .host-panel{background:linear-gradient(150deg,#2b2016,#1e1610);border-color:#8f7240}
+  .host-panel-head{color:#e3bd70}
+  .hp-row{color:#d9c9a8;border-color:#4a3a26}
+  .hp-row b{color:#e06050}
+  .hp-item{color:#e3d6bc}
+  .hp-item code{color:#c9a24b}
+  .pass-modal-inner{background:#241b14;border-color:#8f7240}
+  .pass-modal-title{color:#e3bd70}
+  .pass-modal input{background:#1a130e;color:#f3e6cc;border-color:#6b5330}
+  .pass-modal-btns #passCancel{color:#e3bd70;border-color:#8f7240}
+  .composer{background:linear-gradient(150deg,#2b2016,#1e1610);border-color:#6b5330}
+  .composer label{color:#c9a24b}
+  input,textarea{background:#1a130e;color:#f3e6cc;border-color:#5a4528}
+  input::placeholder,textarea::placeholder{color:#8a7452}
+  .msg{background:rgba(42,32,23,.9);border-color:#5a4528}
+  .msg-line{color:#e3d6bc}
+  .msg-text{color:#d9c9a8}
+  .msg-name{color:#e8b95e}
+  .msg-time{color:#9b8460}
+  .wall-entry button{color:#e3bd70;border-color:#8f7240}
+  .cd-label,.eyebrow{color:#d9b26a}
+  .hint,.cd-unit,.cd-info-sub,.cd-event-note,.cd-swipe-tip{color:#b9a27e}
+  .back-wrap button{color:#e3bd70;border-color:#6b5330}
+  .alt-view{background:radial-gradient(circle at 50% 26%,#2d2018 0%,#1c1410 52%,#120d0a 100%)}
+  .av-card{background:linear-gradient(160deg,#2b2016,#1c150f);border-color:#c9a24b;box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 0 8px rgba(230,190,110,.08)}
+  .av-card::before{border-color:rgba(201,162,91,.45)}
+  .av-welcome,.av-title,.av-info{color:#f3e6cc}
+  .av-hl,.av-arrived-txt{color:#e06050}
+  .av-name{color:#e3bd70}
+  .av-badge,.av-stamp{border-color:#d94b3d;color:#e06050}
+  .av-line{background:linear-gradient(90deg,transparent,#8f7240,transparent)}
+  .av-unit{background:linear-gradient(180deg,#33261a,#241b13);border-color:#6b5330;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+  .av-num{color:#e8b95e}
+  .av-ulabel,.av-eyebrow,.av-enlabel,.av-card footer{color:#c9a24b}
+  .av-info small{color:#9b8460}
+  .tt-board{background:linear-gradient(145deg,#3a2c1e,#251b12);border-color:#c9a24b;box-shadow:0 12px 30px rgba(0,0,0,.5),inset 0 0 0 6px rgba(230,190,110,.08)}
+  .tt-eyebrow{color:#e3bd70}
+  .tt-flight{color:#c9a24b}
+  .tt-label{background:radial-gradient(circle at 40% 35%,#e05848,#b53829);border-color:#f0ca78}
+
+  /* ===== 最终版：纯黑金哑光＋雕刻花纹＋详情黑底金字 ===== */
+  :root{
+    --bg:#131210;--ink:#f0e6cf;--muted:#a8997c;--line:#3d372b;
+    --gold:#d6b26a;--gold-soft:#8a7348;--card:#1b1a16;
+  }
+  body{
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E") repeat,
+      radial-gradient(circle at 50% 0%,#201e1a 0%,#141311 48%,#0a0908 100%)!important;
+    background-attachment:fixed;
+  }
+  h1{background:none!important;color:#f3d07a!important;-webkit-text-fill-color:#f3d07a!important;-webkit-text-stroke:0!important;filter:none!important}
+  .cd-box,.confirm-cta,.pass-card-big,.sheet,.host-panel,.composer,.pass-modal-inner,.av-card,.tt-board{
+    background:linear-gradient(150deg,#1e1c18,#131210)!important;border-color:#7a6740!important;box-shadow:0 8px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(230,195,120,.07)!important}
+  .cd-box::before{background:linear-gradient(90deg,transparent,#d6b26a,transparent)!important}
+  input,textarea,.pass-modal input{background:#131210!important;color:#f0e6cf!important;border-color:#4a4232!important}
+  .msg{background:rgba(28,26,22,.92)!important;border-color:#4a4232!important}
+  /* 去朱红，全部改金 */
+  .pass-stamp,.av-badge,.av-stamp{border-color:#d6b26a!important;color:#e0bd78!important}
+  .av-hl,.av-arrived-txt,.hp-row b{color:#e0bd78!important}
+  .tt-label{background:radial-gradient(circle at 40% 35%,#d6b26a,#9a7434)!important;border-color:#f0ca78!important}
+  /* 花纹雕刻质感：细金阴刻＋微浮雕投影，不再淡水印 */
+  .nj-watermark,.nj-inner,.nj-scatter,.nj-cd-water,.nj-head-plum,.nj-boat,.door-art,.door-motif{
+    filter:drop-shadow(0 1px 0 rgba(0,0,0,.8)) drop-shadow(0 -0.5px 0 rgba(245,220,160,.16));
+  }
+  .nj-watermark svg,.nj-inner svg,.nj-scatter svg,.nj-cd-water,.nj-head-plum,.nj-boat,.door-art,.door-motif{stroke:#caa556}
+  .nj-art{stroke-width:1.25}
+  .nj-watermark{opacity:.26}
+  .nj-cd-water{opacity:.26!important}
+  .nj-inner{opacity:.55}
+  .nj-scatter{opacity:.48}
+  .alt-view{background:radial-gradient(circle at 50% 26%,#201e1a 0%,#141311 52%,#0a0908 100%)!important}
+  .av-unit{background:linear-gradient(180deg,#24221c,#181713)!important;border-color:#4a4232!important}
+  /* 生日宴详情＋当日安排：去白底改黑底金字 */
+  .details{
+    background:linear-gradient(90deg,#131210 0%,#1c1915 55%,#28231b 100%)!important;
+    border-color:#6b5a38!important;
+    box-shadow:0 6px 22px rgba(0,0,0,.4),inset 0 1px 0 rgba(230,195,120,.08)!important;
+  }
+  .details-head,.detail-k,.detail-k small,.details-soft-en{color:#dfbf74!important}
+  .details-soft-cn,.detail-v{color:#fdf4df!important}
+  .detail-v small{color:#e0bd78!important}
+  .detail-row{border-top-color:#4a4232!important}
+
+  /* ===== 字体金色光泽：纯色亮金＋文字阴影，兼容微信X5不出横条 ===== */
+  h1{
+    background:none!important;-webkit-text-fill-color:#ffe9ac!important;color:#ffe9ac!important;
+    -webkit-text-stroke:0!important;filter:none!important;
+    text-shadow:0 1px 0 #fffaf0,0 2px 2px rgba(0,0,0,.5),0 0 16px rgba(255,215,130,.45),0 0 34px rgba(235,190,100,.24)!important;
+  }
+  .sub,.cd-info-big,.cd-event-value,
+  .details-head,.detail-v,.details-soft-cn,
+  .sheet-title,.pass-title,.confirm-cta-title,.host-panel-head,
+  .av-title,.av-welcome,.av-name,.av-num,.msg-name,.hp-item,.tt-eyebrow{
+    background:none!important;-webkit-text-fill-color:#f9df9c!important;color:#f9df9c!important;
+    text-shadow:0 1px 0 rgba(255,240,205,.45),0 1px 2px rgba(0,0,0,.5),0 0 10px rgba(225,180,95,.22)!important;
+  }
+  .detail-k,.details-soft-en,.cd-label,.eyebrow,.cd-unit,.cd-info-sub,.hint{
+    background:none!important;-webkit-text-fill-color:#dfbf74!important;color:#dfbf74!important;
+    text-shadow:0 1px 2px rgba(0,0,0,.45)!important;
+  }
+
+  /* 小号英文标签恢复实色金，避免继承透明填充 */
+  .detail-k small,.detail-v small,.detail-k,.detail-v small{
+    -webkit-text-fill-color:#c9a24b;background:none!important;color:#c9a24b!important;
+  }
+  .detail-v small{-webkit-text-fill-color:#e6c175;color:#e6c175!important}
+
+  /* 倒计时数字：白色提亮＋发光，去掉金色渐变 */
+  .cd-num{
+    background:none!important;
+    -webkit-background-clip:initial;background-clip:initial;
+    -webkit-text-fill-color:#ffffff!important;color:#ffffff!important;
+    text-shadow:
+      0 0 12px rgba(255,250,232,.32),
+      0 0 24px rgba(255,240,200,.26),
+      0 0 42px rgba(240,205,130,.20),
+      0 0 64px rgba(235,195,120,.12),
+      0 1px 2px rgba(0,0,0,.35)!important;
+    font-weight:400!important;
+  }
+  .cd-sep{
+    background:none!important;-webkit-text-fill-color:#fff8e6!important;color:#fff8e6!important;
+    text-shadow:0 0 14px rgba(255,245,220,.35),0 0 30px rgba(240,205,130,.22)!important;
+  }
+</style>
+</head>
+<body>
+
+<!-- 南京地标线稿定义（供封面双开门与主页面水印复用） -->
+<svg class="nj-defs" aria-hidden="true">
+  <g id="njLine" class="nj-art">
+    <!-- 地平线 -->
+    <path d="M0 260 L1200 260"/>
+    <!-- 紫金山远山 -->
+    <path d="M0 178 Q55 128 112 150 Q170 104 232 140 Q282 120 330 156"/>
+    <path d="M0 200 Q70 168 140 186 Q210 158 280 184"/>
+    <!-- 明城墙与城楼（中华门意象） -->
+    <path d="M35 260 L35 208 h10 v-8 h10 v8 h10 v-8 h10 v8 h10 v-8 h10 v8 h10 v-8 h10 v8 h10 v-8 h10 v8 h10 v-8 h10 v8 h10 v-8 h10 v8 h10 v-8 h10 v8 h10 v-8 h10 v8 h10 v-8 h10 v8 h10 v-8 h10 v8 L275 208 L275 260"/>
+    <path d="M118 208 L118 184 L192 184 L192 208"/>
+    <path d="M108 184 Q155 168 202 184"/>
+    <path d="M114 184 L114 176 L196 176 L196 184"/>
+    <path d="M140 260 L140 232 A18 18 0 0 1 176 232 L176 260"/>
+    <!-- 鸡鸣寺塔（多层宝塔） -->
+    <path d="M356 62 L356 50 M356 50 L352 58 M356 50 L360 58"/>
+    <path d="M342 86 Q356 78 370 86"/>
+    <path d="M338 112 Q356 102 374 112 M346 86 L346 112 M366 86 L366 112"/>
+    <path d="M332 140 Q356 130 380 140 M340 112 L340 140 M372 112 L372 140"/>
+    <path d="M326 170 Q356 159 386 170 M334 140 L334 170 M378 140 L378 170"/>
+    <path d="M320 202 Q356 190 392 202 M328 170 L328 202 M384 170 L384 202"/>
+    <path d="M314 236 Q356 222 398 236 M322 202 L322 236 M390 202 L390 236"/>
+    <path d="M312 260 L312 236 L400 236 L400 260"/>
+    <!-- 紫峰大厦（南京地标，斜切塔冠） -->
+    <path d="M460 260 L460 96 L520 96 L520 260"/>
+    <path d="M460 96 L490 44 L520 74 L520 96"/>
+    <path d="M490 44 L490 24"/>
+    <path d="M472 96 L472 260 M490 96 L490 260 M508 96 L508 260"/>
+    <path d="M460 132 L520 132 M460 168 L520 168 M460 204 L520 204 M460 236 L520 236"/>
+    <!-- 现代楼群 -->
+    <path d="M545 260 L545 150 L592 150 L592 260 M559 150 L559 260 M578 150 L578 260"/>
+    <path d="M604 260 L604 122 L654 122 L654 260 M618 122 L618 260 M638 122 L638 260"/>
+    <path d="M666 260 L666 168 L716 168 L716 260 M682 168 L682 260 M700 168 L700 260"/>
+    <path d="M728 260 L728 138 L782 138 L782 260 M744 138 L744 260 M766 138 L766 260"/>
+    <path d="M794 260 L794 178 L840 178 L840 260 M808 178 L808 260 M826 178 L826 260"/>
+    <path d="M852 260 L852 152 L902 152 L902 260 M868 152 L868 260 M886 152 L886 260"/>
+    <path d="M914 260 L914 186 L960 186 L960 260 M930 186 L930 260 M946 186 L946 260"/>
+    <!-- 玄武湖水波 -->
+    <path d="M972 240 q14 -6 28 0 t28 0 t28 0 t28 0 t28 0 t28 0"/>
+    <path d="M994 252 q14 -6 28 0 t28 0 t28 0 t28 0 t28 0"/>
+    <!-- 淡月 -->
+    <path d="M1120 66 a18 18 0 1 0 0.1 0"/>
+  </g>
+  <!-- 南京市花：梅花（五瓣） -->
+  <g id="njPlum" class="nj-art">
+    <circle cx="50" cy="30" r="11"/>
+    <circle cx="69" cy="44" r="11"/>
+    <circle cx="62" cy="66" r="11"/>
+    <circle cx="38" cy="66" r="11"/>
+    <circle cx="31" cy="44" r="11"/>
+    <circle cx="50" cy="50" r="3"/>
+    <path d="M50 47 L50 41 M53 50 L59 48 M47 50 L41 48 M52 53 L55 58 M48 53 L45 58"/>
+  </g>
+  <!-- 梧桐叶（南京行道树） -->
+  <g id="njLeaf" class="nj-art">
+    <path d="M50 90 L50 66"/>
+    <path d="M50 66 C30 62 18 48 20 30 C28 34 36 40 42 48 C36 34 38 18 50 10 C62 18 64 34 58 48 C64 40 72 34 80 30 C82 48 70 62 50 66 Z"/>
+    <path d="M50 66 L50 20 M50 60 L30 36 M50 60 L70 36"/>
+  </g>
+  <!-- 云锦回纹角花 -->
+  <g id="njCloud" class="nj-art">
+    <path d="M6 6 H94 V18 H18 V94 H6 Z"/>
+    <path d="M26 26 H82 V38 H38 V82 H26 Z"/>
+    <path d="M46 46 H70 V58 H58 V70 H46 Z"/>
+  </g>
+  <!-- 秦淮画舫 -->
+  <g id="njBoat" class="nj-art">
+    <path d="M10 56 Q80 70 150 56 L138 66 Q80 76 22 66 Z"/>
+    <path d="M36 56 L36 34 H124 V56"/>
+    <path d="M30 34 Q80 20 130 34"/>
+    <path d="M52 34 V56 M80 30 V56 M108 34 V56"/>
+    <path d="M80 20 V12 M74 16 H86"/>
+  </g>
+  <!-- 封面满铺云锦回纹 -->
+  <pattern id="coverPat" width="72" height="72" patternUnits="userSpaceOnUse">
+    <g fill="none" stroke="#d4b46a" stroke-width="1.2">
+      <path d="M4 4 H68 V14 H14 V68 H4 Z"/>
+      <path d="M22 22 H58 V32 H32 V58 H22 Z"/>
+      <path d="M38 38 H50 V46 H46 V50 H38 Z"/>
+    </g>
+  </pattern>
+</svg>
+
+<div class="envelope-screen" id="envelopeScreen">
+  <div class="env-top">A LETTER FOR YOU</div>
+  <div class="invite">
+    <div class="door door-left">
+      <svg class="door-pattern" viewBox="0 0 600 900" preserveAspectRatio="none"><rect width="600" height="900" fill="url(#coverPat)"/></svg>
+      <svg class="door-art" viewBox="0 0 600 260"><use href="#njLine"/></svg>
+      <svg class="door-motif dm-cloud" viewBox="0 0 100 100"><use href="#njCloud"/></svg>
+      <svg class="door-motif dm-plum" viewBox="0 0 100 100"><use href="#njPlum"/></svg>
+      <svg class="door-motif dm-leaf" viewBox="0 0 100 100"><use href="#njLeaf"/></svg>
+      <div class="cover-text cover-sub">TWENTY · 二十</div>
+      <div class="cover-text cover-vertical">二十岁生日宴</div>
+      <div class="cover-text cover-slant">20th Birthday</div>
+    </div>
+    <div class="door door-right">
+      <svg class="door-pattern" viewBox="0 0 600 900" preserveAspectRatio="none"><rect width="600" height="900" fill="url(#coverPat)"/></svg>
+      <svg class="door-art" viewBox="600 0 600 260"><use href="#njLine"/></svg>
+      <svg class="door-motif dm-plum" viewBox="0 0 100 100"><use href="#njPlum"/></svg>
+      <svg class="door-motif dm-leaf" viewBox="0 0 100 100"><use href="#njLeaf"/></svg>
+      <svg class="door-motif dm-boat" viewBox="0 0 160 80"><use href="#njBoat"/></svg>
+      <svg class="door-motif dm-cloud" viewBox="0 0 100 100"><use href="#njCloud"/></svg>
+      <div class="cover-text cover-vertical-en">Gong Xuhe · 2027</div>
+      <div class="cover-text cover-slant-b">NANJING · 南京</div>
+    </div>
+    <div class="spine" aria-hidden="true"></div>
+    <div class="cover-text cover-stamp" aria-hidden="true">
+      <svg viewBox="0 0 200 200">
+        <circle class="st-ring" cx="100" cy="100" r="74"/>
+        <text x="42.32" y="83.46" transform="rotate(-74.00 42.32 83.46)" text-anchor="middle" dominant-baseline="central" class="st-txt">I</text>
+        <text x="45.10" y="75.80" transform="rotate(-66.21 45.10 75.80)" text-anchor="middle" dominant-baseline="central" class="st-txt">N</text>
+        <text x="48.88" y="68.58" transform="rotate(-58.42 48.88 68.58)" text-anchor="middle" dominant-baseline="central" class="st-txt">V</text>
+        <text x="53.62" y="61.94" transform="rotate(-50.63 53.62 61.94)" text-anchor="middle" dominant-baseline="central" class="st-txt">I</text>
+        <text x="59.20" y="56.01" transform="rotate(-42.84 59.20 56.01)" text-anchor="middle" dominant-baseline="central" class="st-txt">T</text>
+        <text x="65.54" y="50.88" transform="rotate(-35.05 65.54 50.88)" text-anchor="middle" dominant-baseline="central" class="st-txt">A</text>
+        <text x="72.52" y="46.67" transform="rotate(-27.26 72.52 46.67)" text-anchor="middle" dominant-baseline="central" class="st-txt">T</text>
+        <text x="80.00" y="43.43" transform="rotate(-19.47 80.00 43.43)" text-anchor="middle" dominant-baseline="central" class="st-txt">I</text>
+        <text x="87.85" y="41.24" transform="rotate(-11.68 87.85 41.24)" text-anchor="middle" dominant-baseline="central" class="st-txt">O</text>
+        <text x="95.92" y="40.14" transform="rotate(-3.89 95.92 40.14)" text-anchor="middle" dominant-baseline="central" class="st-txt">N</text>
+        <text x="112.15" y="41.24" transform="rotate(11.68 112.15 41.24)" text-anchor="middle" dominant-baseline="central" class="st-txt">·</text>
+        <text x="127.48" y="46.67" transform="rotate(27.26 127.48 46.67)" text-anchor="middle" dominant-baseline="central" class="st-txt">1</text>
+        <text x="134.46" y="50.88" transform="rotate(35.05 134.46 50.88)" text-anchor="middle" dominant-baseline="central" class="st-txt">0</text>
+        <text x="146.38" y="61.94" transform="rotate(50.63 146.38 61.94)" text-anchor="middle" dominant-baseline="central" class="st-txt">·</text>
+        <text x="154.90" y="75.80" transform="rotate(66.21 154.90 75.80)" text-anchor="middle" dominant-baseline="central" class="st-txt">1</text>
+        <text x="157.68" y="83.46" transform="rotate(74.00 157.68 83.46)" text-anchor="middle" dominant-baseline="central" class="st-txt">2</text>
+        <text x="42.32" y="116.54" transform="rotate(74.00 42.32 116.54)" text-anchor="middle" dominant-baseline="central" class="st-txt">南</text>
+        <text x="45.28" y="124.62" transform="rotate(65.78 45.28 124.62)" text-anchor="middle" dominant-baseline="central" class="st-txt">京</text>
+        <text x="54.49" y="139.10" transform="rotate(49.33 54.49 139.10)" text-anchor="middle" dominant-baseline="central" class="st-txt">·</text>
+        <text x="67.42" y="150.38" transform="rotate(32.89 67.42 150.38)" text-anchor="middle" dominant-baseline="central" class="st-txt">周</text>
+        <text x="74.96" y="154.53" transform="rotate(24.67 74.96 154.53)" text-anchor="middle" dominant-baseline="central" class="st-txt">二</text>
+        <text x="91.42" y="159.38" transform="rotate(8.22 91.42 159.38)" text-anchor="middle" dominant-baseline="central" class="st-txt">·</text>
+        <text x="108.58" y="159.38" transform="rotate(-8.22 108.58 159.38)" text-anchor="middle" dominant-baseline="central" class="st-txt">G</text>
+        <text x="116.99" y="157.55" transform="rotate(-16.44 116.99 157.55)" text-anchor="middle" dominant-baseline="central" class="st-txt">O</text>
+        <text x="125.04" y="154.53" transform="rotate(-24.67 125.04 154.53)" text-anchor="middle" dominant-baseline="central" class="st-txt">N</text>
+        <text x="132.58" y="150.38" transform="rotate(-32.89 132.58 150.38)" text-anchor="middle" dominant-baseline="central" class="st-txt">G</text>
+        <text x="145.51" y="139.10" transform="rotate(-49.33 145.51 139.10)" text-anchor="middle" dominant-baseline="central" class="st-txt">X</text>
+        <text x="150.63" y="132.19" transform="rotate(-57.56 150.63 132.19)" text-anchor="middle" dominant-baseline="central" class="st-txt">U</text>
+        <text x="154.72" y="124.62" transform="rotate(-65.78 154.72 124.62)" text-anchor="middle" dominant-baseline="central" class="st-txt">H</text>
+        <text x="157.68" y="116.54" transform="rotate(-74.00 157.68 116.54)" text-anchor="middle" dominant-baseline="central" class="st-txt">E</text>
+      </svg>
+    </div>
+    <div class="wax" id="waxSeal">
+      <div class="wax-half wax-l"><span>开</span></div>
+      <div class="wax-half wax-r"><span>开</span></div>
+    </div>
+  </div>
+  <div class="env-tap" id="envTap">轻触火漆印 · 展开请帖</div>
+</div>
+
+<!-- 主页面贯穿全页的淡水印 -->
+<div class="nj-watermark" aria-hidden="true">
+  <svg viewBox="0 0 1200 260"><use href="#njLine"/></svg>
+  <svg viewBox="0 0 1200 260"><use href="#njLine"/></svg>
+</div>
+<!-- 南京元素散落点缀（梅花 / 梧桐叶 / 云锦回纹） -->
+<div class="nj-scatter" aria-hidden="true">
+  <svg class="s-plum1" viewBox="0 0 100 100"><use href="#njPlum"/></svg>
+  <svg class="s-plum2" viewBox="0 0 100 100"><use href="#njPlum"/></svg>
+  <svg class="s-plum3" viewBox="0 0 100 100"><use href="#njPlum"/></svg>
+  <svg class="s-leaf1" viewBox="0 0 100 100"><use href="#njLeaf"/></svg>
+  <svg class="s-leaf2" viewBox="0 0 100 100"><use href="#njLeaf"/></svg>
+  <svg class="s-cloud1" viewBox="0 0 100 100"><use href="#njCloud"/></svg>
+  <svg class="s-cloud2" viewBox="0 0 100 100"><use href="#njCloud"/></svg>
+</div>
+
+<div class="wrap">
+  <header>
+    <div class="host-badge" id="hostBadge">主人 · HOST</div>
+    <div class="eyebrow">Birthday Party · Invitation</div>
+    <h1>二十岁生日宴</h1>
+    <div class="sub">Gong Xuhe</div>
+    <div class="rule"></div>
+    <div class="nj-inner" aria-hidden="true"><svg viewBox="0 0 1200 260"><use href="#njLine"/></svg></div>
+    <div class="nj-head-row">
+      <svg class="nj-head-plum" viewBox="0 0 100 100" aria-hidden="true"><use href="#njPlum"/></svg>
+      <div class="nj-caption">NANJING · 南京</div>
+      <svg class="nj-head-plum" viewBox="0 0 100 100" aria-hidden="true"><use href="#njPlum"/></svg>
+    </div>
+  </header>
+
+  <div class="letter">
+    <div class="letter-cn">一晃二十岁，想把这一天的欢喜分给你。<br>愿我们举杯的时候，风正好、灯正暖，<br>往后的每一年，都还像今晚这样坐在一起。</div>
+    <div class="letter-en">Here's to twenty years, and to the friends who make them worth celebrating. May the light be warm and the table be full — tonight and every year to come.</div>
+    <div class="letter-sign">— GONG XUHE · 2027.10.12 —</div>
+  </div>
+
+  <section class="cd-box">
+    <div class="cd-box-scroll" id="cdScroll1">
+      <div class="cd-box-inner">
+        <svg class="nj-cd-water" viewBox="0 0 1200 260" aria-hidden="true"><use href="#njLine"/></svg>
+        <div class="cd-label">距离生日还有</div>
+        <div class="cd-grid">
+          <div class="cd-item"><div class="cd-num" id="cdD">--</div><div class="cd-unit">天</div></div>
+          <div class="cd-sep">:</div>
+          <div class="cd-item"><div class="cd-num" id="cdH">--</div><div class="cd-unit">时</div></div>
+          <div class="cd-sep">:</div>
+          <div class="cd-item"><div class="cd-num" id="cdM">--</div><div class="cd-unit">分</div></div>
+          <div class="cd-sep">:</div>
+          <div class="cd-item"><div class="cd-num" id="cdS">--</div><div class="cd-unit">秒</div></div>
+        </div>
+      </div>
+      <div class="cd-box-inner">
+        <svg class="nj-cd-water" viewBox="0 0 1200 260" aria-hidden="true"><use href="#njLine"/></svg>
+        <div class="cd-label">生日 · BIRTHDAY</div>
+        <div class="cd-info-big">2027 . 10 . 12</div>
+        <div class="cd-info-sub">周二 · Tuesday<br>NANJING 南京 · 二十岁</div>
+      </div>
+    </div>
+    <div class="cd-dots" data-for="cdScroll1"><span class="cd-dot active"></span><span class="cd-dot"></span></div>
+    <div class="cd-swipe-tip">← 框内左右滑动 →</div>
+  </section>
+
+  <section class="cd-box cd-box--event">
+    <div class="cd-box-scroll" id="cdScroll2">
+      <div class="cd-box-inner">
+        <svg class="nj-cd-water" viewBox="0 0 1200 260" aria-hidden="true"><use href="#njLine"/></svg>
+        <div class="cd-label">距离生日宴还有</div>
+        <div class="cd-grid">
+          <div class="cd-item"><div class="cd-num" id="evD">--</div><div class="cd-unit">天</div></div>
+          <div class="cd-sep">:</div>
+          <div class="cd-item"><div class="cd-num" id="evH">--</div><div class="cd-unit">时</div></div>
+          <div class="cd-sep">:</div>
+          <div class="cd-item"><div class="cd-num" id="evM">--</div><div class="cd-unit">分</div></div>
+          <div class="cd-sep">:</div>
+          <div class="cd-item"><div class="cd-num" id="evS">--</div><div class="cd-unit">秒</div></div>
+        </div>
+        <div class="cd-event-note" id="eventNote"></div>
+      </div>
+      <div class="cd-box-inner">
+        <svg class="nj-cd-water" viewBox="0 0 1200 260" aria-hidden="true"><use href="#njLine"/></svg>
+        <div class="cd-label">生日晚宴 · DINNER</div>
+        <div class="cd-info-big">20:00 左右</div>
+        <div class="cd-info-sub">10月12日 · 南京 NANJING</div>
+      </div>
+    </div>
+    <div class="cd-dots" data-for="cdScroll2"><span class="cd-dot active"></span><span class="cd-dot"></span></div>
+    <div class="cd-swipe-tip">← 框内左右滑动 →</div>
+  </section>
+
+  <!-- 确认参加：放页面里，本人主动点才生成凭证并通知主人 -->
+  <div class="confirm-cta" id="confirmCta">
+    <div class="confirm-cta-en">WILL YOU BE THERE?</div>
+    <div class="confirm-cta-title">确认参加</div>
+    <div class="confirm-cta-sub">确认后领取你的专属生日参与凭证</div>
+    <button class="confirm-btn" id="confirmBtn" type="button">确认参加</button>
+  </div>
+
+  <div class="details">
+    <div class="details-head">生日宴详情 · Party Details</div>
+    <div class="detail-row">
+      <div class="detail-k">日期<small>DATE</small></div>
+      <div class="detail-v">2027年10月12日 · 周二<small>Tuesday, October 12, 2027</small></div>
+    </div>
+    <div class="detail-row">
+      <div class="detail-k">地点<small>VENUE</small></div>
+      <div class="detail-v">南京<small>Nanjing</small></div>
+    </div>
+    <div class="detail-row">
+      <div class="detail-k">晚宴<small>DINNER</small></div>
+      <div class="detail-v">20:00 左右<small>around 8:00 PM</small></div>
+    </div>
+  </div>
+
+  <div class="details">
+    <div class="details-head">当日安排 · Schedule</div>
+    <div class="schedule-empty"></div>
+  </div>
+  <!-- 主人管理面板：仅口令解锁后显示 -->
+  <div class="host-panel" id="hostPanel">
+    <div class="host-panel-head">主人管理 · Host Panel</div>
+    <div id="hostPanelBody"></div>
+  </div>
+
+
+  <div class="section-head">
+    <h2><span class="dot" id="statusDot"></span>祝福留言墙</h2>
+    <span class="count" id="msgCount">0 条祝福</span>
+  </div>
+  <div class="nj-band" aria-hidden="true"><svg viewBox="0 0 1200 260"><use href="#njLine"/></svg></div>
+  <svg class="nj-boat" viewBox="0 0 160 80" aria-hidden="true"><use href="#njBoat"/></svg>
+
+  <div class="sheet-mask" id="sheetMask" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-label="好友留言">
+      <div class="sheet-head">
+        <div class="sheet-title" id="sheetTitle">已有 0 位好友留言</div>
+        <button class="sheet-close" id="sheetClose" type="button" aria-label="关闭">&#10005;</button>
+      </div>
+      <div class="sheet-sub">每一句祝福，我都好好收着</div>
+      <div class="tools">
+        <button id="exportBtn" type="button">导出祝福</button>
+        <button id="copyBtn" type="button">复制全部</button>
+        <button id="imgBtn" type="button">导出长图</button>
+      </div>
+      <div class="wall" id="wall">
+        <div class="empty" id="empty">还没有祝福，来写下第一条吧</div>
+      </div>
+      <div class="sheet-foot"><button id="sheetDone" type="button">收好啦</button></div>
+    </div>
+  </div>
+
+<!-- 长图预览：手机可长按保存到相册 -->
+<div class="img-modal" id="imgModal" aria-hidden="true">
+  <div class="img-modal-inner">
+    <div class="img-modal-tip">长按图片保存到相册</div>
+    <img id="longImg" alt="祝福长图">
+    <button class="img-modal-close" id="imgModalClose" type="button">关闭</button>
+  </div>
+</div>
+
+<!-- 主人口令弹层：连点标题 5 次唤出 -->
+<div class="pass-modal" id="passModal" aria-hidden="true">
+  <div class="pass-modal-inner">
+    <div class="pass-modal-title">主人验证</div>
+    <input id="passInput" type="password" placeholder="请输入口令" autocomplete="off">
+    <div class="pass-modal-hint" id="passModalHint"></div>
+    <div class="pass-modal-btns">
+      <button id="passOk" type="button">确认</button>
+      <button id="passCancel" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 确认参加：先填名字，再领专属凭证并通知主人 -->
+<div class="pass-modal" id="nameModal" aria-hidden="true">
+  <div class="pass-modal-inner">
+    <div class="pass-modal-title">确认参加 · 留下名字</div>
+    <input id="confirmNameInput" type="text" maxlength="12" placeholder="你的名字" autocomplete="off">
+    <div class="pass-modal-hint" id="nameModalHint"></div>
+    <div class="pass-modal-btns">
+      <button id="confirmNameOk" type="button">确认参加</button>
+      <button id="confirmNameCancel" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+  <div class="composer">
+    <div class="composer-inner">
+      <input id="nameInput" type="text" maxlength="12" placeholder="你的名字">
+      <textarea id="textInput" maxlength="140" placeholder="写句祝福吧…"></textarea>
+      <div class="row" style="justify-content:center">
+        <button id="sendBtn">发送祝福</button>
+      </div>
+      <div class="wall-entry" id="wallEntry"><button id="openWallBtn" type="button"><span class="wall-arrow">&#8595;</span> 查看好友留言 <span class="wall-arrow">&#8595;</span></button></div>
+      <div class="hint" id="hint"></div>
+    </div>
+  </div>
+
+  <div class="back-wrap"><button id="backBtn" type="button">↩ 返回封面 · Back to Cover</button></div>
+  <footer>WITH LOVE · GONG XUHE</footer>
+</div>
+
+<!-- 环节二：确认后弹出的放大生日参与凭证 -->
+<div class="pass-view" id="passView" aria-hidden="true">
+  <div class="pass-card-big">
+    <div class="pass-en">BIRTHDAY PARTICIPATION PASS</div>
+    <div class="pass-title">生日参与凭证</div>
+    <div class="pass-stamp"><b>二十岁</b><span>GXH 20TH</span></div>
+    <div class="pass-rule"></div>
+    <div class="pass-code-label">专属邀请码 · INVITE CODE</div>
+    <div class="pass-code" id="passCode">GXH20-0000</div>
+    <div class="pass-meta">2027.10.12 · 南京 NANJING<br>Gong Xuhe 二十岁生日宴</div>
+    <div class="pass-note">非常充满纪念意义哟～</div>
+    <button class="pass-done" id="passDone" type="button">收好凭证</button>
+  </div>
+</div>
+
+<!-- B 视图：到场证明（?p=arrival） -->
+<div class="alt-view" id="arrivalView" aria-hidden="true">
+<div class="av-decor" aria-hidden="true">
+    <svg class="av-balloon-l" viewBox="0 0 150 210">
+      <path d="M46 118 Q52 160 40 206" fill="none" stroke="#c9a24b" stroke-width="1"/>
+      <path d="M92 128 Q88 168 100 206" fill="none" stroke="#c9a24b" stroke-width="1"/>
+      <ellipse cx="46" cy="66" rx="28" ry="35" fill="#c0392b" opacity=".85"/>
+      <ellipse cx="100" cy="84" rx="24" ry="30" fill="#e6b95c" opacity=".85"/>
+      <ellipse cx="34" cy="70" rx="7" ry="11" fill="#fff" opacity=".28"/>
+      <ellipse cx="90" cy="78" rx="6" ry="10" fill="#fff" opacity=".3"/>
+      <path d="M46 101 l-4 6 h8 z" fill="#c0392b"/>
+      <path d="M100 114 l-4 6 h8 z" fill="#e6b95c"/>
+    </svg>
+    <svg class="av-balloon-r" viewBox="0 0 150 210">
+      <path d="M58 120 Q52 162 66 206" fill="none" stroke="#c9a24b" stroke-width="1"/>
+      <path d="M104 112 Q110 160 98 206" fill="none" stroke="#c9a24b" stroke-width="1"/>
+      <ellipse cx="58" cy="76" rx="24" ry="30" fill="#7fa9c4" opacity=".82"/>
+      <ellipse cx="106" cy="62" rx="28" ry="35" fill="#d9837e" opacity=".85"/>
+      <ellipse cx="50" cy="70" rx="6" ry="10" fill="#fff" opacity=".28"/>
+      <ellipse cx="98" cy="54" rx="7" ry="11" fill="#fff" opacity=".28"/>
+      <path d="M58 106 l-4 6 h8 z" fill="#7fa9c4"/>
+      <path d="M106 97 l-4 6 h8 z" fill="#d9837e"/>
+    </svg>
+    <svg class="av-stream" viewBox="0 0 320 70">
+      <path d="M10 8 q18 30 36 6 q18 -24 36 4 q18 28 36 4 q18 -24 36 4 q18 28 36 4 q18 -24 36 4 q18 28 36 4" fill="none" stroke="#c9a24b" stroke-width="2" opacity=".7"/>
+      <circle cx="46" cy="30" r="3" fill="#c0392b" opacity=".7"/>
+      <circle cx="118" cy="34" r="3" fill="#7fa9c4" opacity=".7"/>
+      <circle cx="190" cy="30" r="3" fill="#d9837e" opacity=".7"/>
+      <circle cx="262" cy="34" r="3" fill="#e6b95c" opacity=".8"/>
+    </svg>
+    <svg class="av-star-a" viewBox="0 0 44 44"><path d="M22 2 l5 14 15 1 -12 9 4 15 -12 -9 -12 9 4 -15 -12 -9 15 -1 z" fill="#e6b95c"/></svg>
+    <svg class="av-star-b" viewBox="0 0 36 36"><path d="M18 2 l4 11 12 1 -9 7 3 12 -10 -7 -10 7 3 -12 -9 -7 12 -1 z" fill="#d9837e"/></svg>
+  </div>
+  <div class="av-locked" id="arrivalLocked">
+  <div class="av-stage"><div class="av-card">
+    <div class="tt-boarding"><svg viewBox="0 0 24 24" fill="#b8453a" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span class="tt-eyebrow">敬请期待 · STAY TUNED</span></div>
+    <div class="av-seal"><b>?</b></div>
+    <div class="av-welcome">
+      <div>你的到场证明</div>
+      <div class="av-hl">10月1日 揭晓</div>
+    </div>
+    <div class="av-lock-date">OCTOBER 1ST · 敬请期待</div>
+    <div class="av-line"></div>
+    <div class="av-info">Gong Xuhe 二十岁生日宴<small>2027.10.12 · NANJING 南京</small></div>
+    <footer>WITH LOVE · GONG XUHE</footer>
+  </div></div>
+  </div>
+  <div class="av-unlocked" id="arrivalOpen">
+  <div class="av-stage"><div class="av-card">
+    <div class="tt-boarding"><svg viewBox="0 0 24 24" fill="#b8453a" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span class="tt-eyebrow">欢迎登机 · WELCOME ABOARD</span></div>
+    <div class="tt-flight">FLIGHT GXH20 · 2027.10.12</div>
+    <div class="tt-board">
+      <div class="tt-disc"><div class="tt-label"><b>GXH 20</b><span>到场证明</span></div></div>
+      <div class="tt-arm"></div>
+      <div class="tt-pivot"></div>
+    </div>
+    <div class="av-welcome">
+      <div>欢迎来到<span class="av-hl">「gxh」</span>的生日宴～</div>
+      <div>这是你的到场证明～</div>
+      <div>稍后会有小礼品～</div>
+    </div>
+    <div class="av-name">Gong Xuhe</div>
+    <div class="av-line"></div>
+    <div class="av-info">2027年10月12日 · 周二<small>TUESDAY, OCTOBER 12, 2027</small>南京 · NANJING</div>
+    <footer>WITH LOVE · GONG XUHE</footer>
+  </div></div>
+  </div>
+</div>
+
+<!-- C 视图：独立动态倒计时（?p=countdown） -->
+<div class="alt-view" id="countdownView" aria-hidden="true">
+<div class="av-decor" aria-hidden="true">
+    <svg class="av-balloon-l" viewBox="0 0 150 210">
+      <path d="M46 118 Q52 160 40 206" fill="none" stroke="#c9a24b" stroke-width="1"/>
+      <path d="M92 128 Q88 168 100 206" fill="none" stroke="#c9a24b" stroke-width="1"/>
+      <ellipse cx="46" cy="66" rx="28" ry="35" fill="#c0392b" opacity=".85"/>
+      <ellipse cx="100" cy="84" rx="24" ry="30" fill="#e6b95c" opacity=".85"/>
+      <ellipse cx="34" cy="70" rx="7" ry="11" fill="#fff" opacity=".28"/>
+      <ellipse cx="90" cy="78" rx="6" ry="10" fill="#fff" opacity=".3"/>
+      <path d="M46 101 l-4 6 h8 z" fill="#c0392b"/>
+      <path d="M100 114 l-4 6 h8 z" fill="#e6b95c"/>
+    </svg>
+    <svg class="av-balloon-r" viewBox="0 0 150 210">
+      <path d="M58 120 Q52 162 66 206" fill="none" stroke="#c9a24b" stroke-width="1"/>
+      <path d="M104 112 Q110 160 98 206" fill="none" stroke="#c9a24b" stroke-width="1"/>
+      <ellipse cx="58" cy="76" rx="24" ry="30" fill="#7fa9c4" opacity=".82"/>
+      <ellipse cx="106" cy="62" rx="28" ry="35" fill="#d9837e" opacity=".85"/>
+      <ellipse cx="50" cy="70" rx="6" ry="10" fill="#fff" opacity=".28"/>
+      <ellipse cx="98" cy="54" rx="7" ry="11" fill="#fff" opacity=".28"/>
+      <path d="M58 106 l-4 6 h8 z" fill="#7fa9c4"/>
+      <path d="M106 97 l-4 6 h8 z" fill="#d9837e"/>
+    </svg>
+    <svg class="av-stream" viewBox="0 0 320 70">
+      <path d="M10 8 q18 30 36 6 q18 -24 36 4 q18 28 36 4 q18 -24 36 4 q18 28 36 4 q18 -24 36 4 q18 28 36 4" fill="none" stroke="#c9a24b" stroke-width="2" opacity=".7"/>
+      <circle cx="46" cy="30" r="3" fill="#c0392b" opacity=".7"/>
+      <circle cx="118" cy="34" r="3" fill="#7fa9c4" opacity=".7"/>
+      <circle cx="190" cy="30" r="3" fill="#d9837e" opacity=".7"/>
+      <circle cx="262" cy="34" r="3" fill="#e6b95c" opacity=".8"/>
+    </svg>
+    <svg class="av-star-a" viewBox="0 0 44 44"><path d="M22 2 l5 14 15 1 -12 9 4 15 -12 -9 -12 9 4 -15 -12 -9 15 -1 z" fill="#e6b95c"/></svg>
+    <svg class="av-star-b" viewBox="0 0 36 36"><path d="M18 2 l4 11 12 1 -9 7 3 12 -10 -7 -10 7 3 -12 -9 -7 12 -1 z" fill="#d9837e"/></svg>
+  </div>
+  <div class="av-stage"><div class="av-card">
+  <div class="av-lanterns">
+    <svg viewBox="0 0 34 52"><path d="M17 2 v5" stroke="#9b7c43" stroke-width="1.4"/><rect x="11" y="7" width="12" height="3" rx="1" fill="#c9a24b"/><path d="M11 10 C2 13 2 33 11 37 L23 37 C32 33 32 13 23 10 Z" fill="#c0392b" stroke="#c9a24b" stroke-width="1.2"/><path d="M13 40 v8 M17 40 v11 M21 40 v8" stroke="#c9a24b" stroke-width="1" stroke-linecap="round"/><circle cx="17" cy="23" r="5" fill="#f7e3a1"/></svg>
+    <svg viewBox="0 0 34 52"><path d="M17 2 v5" stroke="#9b7c43" stroke-width="1.4"/><rect x="11" y="7" width="12" height="3" rx="1" fill="#c9a24b"/><path d="M11 10 C2 13 2 33 11 37 L23 37 C32 33 32 13 23 10 Z" fill="#c0392b" stroke="#c9a24b" stroke-width="1.2"/><path d="M13 40 v8 M17 40 v11 M21 40 v8" stroke="#c9a24b" stroke-width="1" stroke-linecap="round"/><circle cx="17" cy="23" r="5" fill="#f7e3a1"/></svg>
+  </div>
+    <div class="av-eyebrow">HAPPY 20TH BIRTHDAY</div>
+    <div class="av-name">Gong Xuhe</div>
+    <div class="av-title">距 <span class="av-hl">「gxh」</span> 二十岁生日还有</div>
+    <div class="av-timer" id="cTimer">
+      <div class="av-unit"><div class="av-num" id="cD">--</div><div class="av-ulabel">天</div><div class="av-enlabel">DAYS</div></div>
+      <div class="av-unit"><div class="av-num" id="cH">--</div><div class="av-ulabel">时</div><div class="av-enlabel">HOURS</div></div>
+      <div class="av-unit"><div class="av-num" id="cM">--</div><div class="av-ulabel">分</div><div class="av-enlabel">MINS</div></div>
+      <div class="av-unit"><div class="av-num" id="cS">--</div><div class="av-ulabel">秒</div><div class="av-enlabel">SECS</div></div>
+    </div>
+    <div class="av-arrived" id="cArrived"><div class="av-arrived-txt">生日快乐，二十岁啦～</div></div>
+    <div class="av-stamp"><b>二十岁</b><span>GXH 20TH</span></div>
+    <div class="av-line"></div>
+    <div class="av-info">2027年10月12日 · 周二<small>TUESDAY, OCTOBER 12, 2027</small>南京 · NANJING</div>
+    <button class="av-cta" id="avConfirmBtn" type="button">确认参加 · 领取专属凭证 →</button>
+    <footer>WITH LOVE · GONG XUHE</footer>
+  </div></div>
+</div>
+
+<script>
+/* ---------- 拆信开场 ---------- */
+(function(){
+  var screen=document.getElementById('envelopeScreen');
+  var seal=document.getElementById('waxSeal');
+  function openLetter(){
+    if(screen.classList.contains('broken') || seal.classList.contains('shaking')) return;
+    // 1) 像被外力碰到：火漆印先摇晃一下
+    seal.classList.add('shaking');
+    // 2) 摇晃完裂成两瓣、封面文字淡出
+    setTimeout(function(){ screen.classList.add('broken'); }, 550);
+    // 3) 两页从中间向左右平推淡开（不做 3D 翻转/卷收），露出主页面
+    setTimeout(function(){ screen.classList.add('open'); }, 950);
+    setTimeout(function(){
+      var w=document.querySelector('.wrap');
+      if(w) w.classList.add('revealed');
+    }, 1500);
+    setTimeout(function(){ screen.style.display='none'; }, 3800);
+
+  }
+  seal.addEventListener('click',openLetter);
+
+  // 返回封面：反向翻页合上，印章复位，可再次打开
+  var backBtn=document.getElementById('backBtn');
+  if(backBtn){
+    backBtn.addEventListener('click',function(){
+      screen.classList.add('returning');     // 先让封面即时可见、不受淡出延迟影响
+      screen.style.display='block';
+      var w=document.querySelector('.wrap');
+      if(w) w.classList.remove('revealed');
+      // 下一帧再移除状态，让两页从翻开位反向翻回合上、印章复位
+      requestAnimationFrame(function(){
+        requestAnimationFrame(function(){
+          screen.classList.remove('open');
+          screen.classList.remove('broken');
+          seal.classList.remove('shaking');
+        });
+      });
+      setTimeout(function(){ screen.classList.remove('returning'); }, 2200);
+    });
+  }
+})();
+
+/* ---------- 倒计时 1：生日（下一个 10月12日 00:00）---------- */
+function targetDate(){
+  const now=new Date();
+  let y=now.getFullYear();
+  let t=new Date(y,9,12,0,0,0);
+  if(now.getTime()>t.getTime()) t=new Date(y+1,9,12,0,0,0);
+  return t;
+}
+const target=targetDate();
+function tick(){
+  let diff=Math.max(0,target.getTime()-Date.now());
+  const d=Math.floor(diff/86400000); diff-=d*86400000;
+  const h=Math.floor(diff/3600000); diff-=h*3600000;
+  const m=Math.floor(diff/60000); diff-=m*60000;
+  const s=Math.floor(diff/1000);
+  const p=n=>String(n).padStart(2,'0');
+  document.getElementById('cdD').textContent=d;
+  document.getElementById('cdH').textContent=p(h);
+  document.getElementById('cdM').textContent=p(m);
+  document.getElementById('cdS').textContent=p(s);
+}
+tick(); setInterval(tick,1000);
+
+/* ---------- 倒计时 2：生日宴晚宴（天/时/分/秒，每秒跳动）----------
+   改 EVENT_DATE 即可自动倒计时；留空则显示"时间待定"。 */
+const EVENT_DATE='2027-10-12T20:00:00'; // ← 生日宴晚宴时间（20:00 左右）
+(function(){
+  const note=document.getElementById('eventNote');
+  const eD=document.getElementById('evD'), eH=document.getElementById('evH'),
+        eM=document.getElementById('evM'), eS=document.getElementById('evS');
+  if(!EVENT_DATE){
+    eD.textContent=eH.textContent=eM.textContent=eS.textContent='--';
+    note.textContent='临近生日月公布';
+    return;
+  }
+  const t=new Date(EVENT_DATE.replace(' ','T'));
+  const p=n=>String(n).padStart(2,'0');
+  function tEvent(){
+    let diff=Math.max(0,t.getTime()-Date.now());
+    if(diff<=0){ eD.textContent=eH.textContent=eM.textContent=eS.textContent='00'; note.textContent='生日宴正在进行中'; return; }
+    const d=Math.floor(diff/86400000); diff-=d*86400000;
+    const h=Math.floor(diff/3600000); diff-=h*3600000;
+    const m=Math.floor(diff/60000); diff-=m*60000;
+    const s=Math.floor(diff/1000);
+    eD.textContent=d; eH.textContent=p(h); eM.textContent=p(m); eS.textContent=p(s);
+    note.textContent='';
+  }
+  tEvent(); setInterval(tEvent,1000);
+})();
+
+/* ---------- 共享留言墙（MQTT 实时 + localStorage 缓存）---------- */
+const TOPIC='gxh-birthday-20/wall';
+const TOPIC_HISTORY='gxh-birthday-20/history';
+const STORE_KEY='gxh-bday-msgs';
+const BROKER='wss://broker.emqx.io:8084/mqtt';
+const MY_ID='dev-'+Math.random().toString(16).slice(2);
+/* ---------- 云端祝福存储（腾讯云开发 CloudBase：永久保存、所有手机互相可见）---------- */
+const CB_ENV='gxh-birthday-d7gy7kdnufac72901';
+
+/* ---------- 时间锁：专属码/凭证 2027-10-01 00:00（北京）才开放；网址带 ?test=1 可提前测试 ---------- */
+const PASS_OPEN_AT=new Date('2027-10-01T00:00:00+08:00').getTime();
+var HOST_PASS='20271012';
+var HOST_STORE='gxh-bday-host';
+function isHost(){
+  try{ return localStorage.getItem(HOST_STORE)==='1'; }catch(e){ return false; }
+}
+function passUnlocked(){
+  return isHost() || location.search.indexOf('test=1')>=0 || Date.now()>=PASS_OPEN_AT;
+}
+
+var cbDb=null, cbReadyPromise=null;
+function cbReady(){
+  if(cbReadyPromise) return cbReadyPromise;
+  cbReadyPromise=new Promise(function(resolve){
+    try{
+      if(typeof cloudbase==='undefined'||!CB_ENV){ resolve(false); return; }
+      var app=cloudbase.init({env:CB_ENV});
+      var auth=(typeof app.auth==='function')?app.auth({persistence:'local'}):app.auth;
+      Promise.resolve(auth.signInAnonymously()).then(function(r){
+        if(r && r.error) throw r.error;
+        cbDb=app.database();
+        resolve(true);
+      }).catch(function(){ resolve(false); });
+    }catch(e){ resolve(false); }
+  });
+  return cbReadyPromise;
+}
+function cloudLoad(){
+  cbReady().then(function(ok){
+    if(!ok||!cbDb) return;
+    return cbDb.collection('blessings').orderBy('ts','asc').limit(1000).get();
+  }).then(function(res){
+    var list=(res&&res.data)?res.data:[];
+    list.forEach(addMessage);
+  }).catch(function(e){});
+}
+function cloudPush(m){
+  cbReady().then(function(ok){
+    if(!ok||!cbDb) return;
+    return cbDb.collection('blessings').add({
+      id:m.id,name:m.name,text:m.text,time:m.time,ts:Date.now()
+    });
+  }).catch(function(e){});
+}
+
+let client=null;
+let messages=[];
+try{ messages=JSON.parse(localStorage.getItem(STORE_KEY)||'[]'); }catch(e){ messages=[]; }
+
+const wall=document.getElementById('wall');
+const emptyEl=document.getElementById('empty');
+const countEl=document.getElementById('msgCount');
+const dot=document.getElementById('statusDot');
+const sheetMask=document.getElementById('sheetMask');
+const sheetTitle=document.getElementById('sheetTitle');
+const wallEntry=document.getElementById('wallEntry');
+
+function render(){
+  wall.innerHTML='';
+  if(messages.length===0){
+    wall.appendChild(emptyEl);
+    emptyEl.style.display='block';
+  }else{
+    messages.slice().reverse().forEach(m=>{
+      const el=document.createElement('div');
+      el.className='msg';
+      const line=document.createElement('div');
+      line.className='msg-line';
+      const nm=document.createElement('span');
+      nm.className='msg-name';
+      nm.textContent='「'+(m.name||'匿名')+'」';
+      const tx=document.createElement('span');
+      tx.className='msg-text';
+      tx.textContent=' '+m.text;
+      line.append(nm,tx);
+      const tm=document.createElement('span');
+      tm.className='msg-time';
+      tm.textContent=m.time||'';
+      el.append(line,tm);
+      wall.appendChild(el);
+    });
+  }
+  countEl.textContent=messages.length+' 条祝福';
+  if(typeof renderHostPanel==='function' && isHost()) renderHostPanel();
+  if(sheetTitle) sheetTitle.textContent = messages.length ? ('已有 '+messages.length+' 位好友留言') : '还没有好友留言';
+}
+render();
+
+function save(){
+  try{ localStorage.setItem(STORE_KEY,JSON.stringify(messages.slice(-200))); }catch(e){}
+}
+
+function addMessage(m){
+  if(!m||!m.text||messages.some(x=>x.id===m.id)) return;
+  messages.push(m);
+  save();
+  render();
+}
+
+/* 连接 MQTT */
+function connect(){
+  client=mqtt.connect(BROKER,{clientId:MY_ID,clean:true});
+  client.on('connect',()=>{
+    dot.style.background='#4caf7d';
+    client.subscribe(TOPIC);
+    client.subscribe(TOPIC_HISTORY);
+    // 广播请求：在线设备把各自历史发出来
+    client.publish(TOPIC_HISTORY,JSON.stringify({type:'request',from:MY_ID}));
+  });
+  client.on('message',(topic,payload)=>{
+    try{
+      const data=JSON.parse(payload.toString());
+      if(topic===TOPIC_HISTORY){
+        if(data.type==='request'){
+          // 别人请求历史，我回传我的（只回一次，稍作延迟错开）
+          if(data.from!==MY_ID && messages.length){
+            setTimeout(()=>{
+              client.publish(TOPIC_HISTORY,JSON.stringify({type:'sync',to:data.from,list:messages}));
+            }, 300+Math.random()*700);
+          }
+        }else if(data.type==='sync' && data.to===MY_ID){
+          (data.list||[]).forEach(addMessage);
+        }
+      }else{
+        addMessage(data);
+      }
+    }catch(e){}
+  });
+  client.on('offline',()=>{ dot.style.background='#ccc'; });
+  client.on('error',()=>{ dot.style.background='#ccc'; });
+}
+if(typeof mqtt!=='undefined') connect();
+cloudLoad();
+
+/* ---------- 新祝福推送到手机（Bark）----------
+   宾客写祝福时，主人手机收到推送通知。 */
+const BARK_KEY='LDAKvV24cDY5iHEepvs3vf';
+
+function pushToWechat(name, text){
+  if(!BARK_KEY) return;
+  var title=encodeURIComponent('🎂 新祝福 · '+name);
+  var body=encodeURIComponent(text);
+  var url='https://api.day.app/'+BARK_KEY+'/'+title+'/'+body+'?group=生日宴';
+  var img=new Image();
+  img.src=url;
+}
+function pushConfirm(name, code){
+  if(!BARK_KEY) return;
+  var title=encodeURIComponent('🎉 确认参加 · '+name);
+  var body=encodeURIComponent('已确认出席生日宴 · 专属邀请码 '+code);
+  var url='https://api.day.app/'+BARK_KEY+'/'+title+'/'+body+'?group=生日宴';
+  var img=new Image();
+  img.src=url;
+}
+function pushPassCode(code, name){
+  if(!BARK_KEY) return;
+  var title=encodeURIComponent('🎫 新参与凭证'+(name?' · '+name:''));
+  var body=encodeURIComponent('专属邀请码 '+code+' 已生成');
+  var url='https://api.day.app/'+BARK_KEY+'/'+title+'/'+body+'?group=生日宴';
+  var img=new Image();
+  img.src=url;
+}
+
+/* ---------- 导出 / 复制全部祝福 ---------- */
+function blessingsText(){
+  const sorted=messages.slice().sort((a,b)=>new Date(a.ts||0)-new Date(b.ts||0));
+  const lines=['Gong Xuhe · 二十岁生日宴 祝福留言', '共 '+sorted.length+' 条', ''];
+  sorted.forEach((m,i)=>{
+    lines.push((i+1)+'. '+(m.name||'匿名')+'（'+(m.time||'')+'）：');
+    lines.push('   '+(m.text||''));
+  });
+  return lines.join('\n');
+}
+document.getElementById('exportBtn').addEventListener('click',()=>{
+  if(!messages.length){ alert('还没有祝福可以导出'); return; }
+  const blob=new Blob(['\ufeff'+blessingsText()],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='生日宴祝福留言-'+new Date().toISOString().slice(0,10)+'.txt';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+});
+document.getElementById('copyBtn').addEventListener('click',()=>{
+  if(!messages.length){ alert('还没有祝福可以复制'); return; }
+  const txt=blessingsText();
+  const done=()=>{ const b=document.getElementById('copyBtn'); b.textContent='已复制 ✓'; setTimeout(()=>b.textContent='复制全部',1800); };
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done).catch(()=>fallbackCopy(txt,done));
+  }else fallbackCopy(txt,done);
+});
+function fallbackCopy(txt,done){
+  const ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); done(); }catch(e){ alert('复制失败，可用「导出祝福」'); }
+  ta.remove();
+}
+
+/* 发送 */
+const nameInput=document.getElementById('nameInput');
+const textInput=document.getElementById('textInput');
+const sendBtn=document.getElementById('sendBtn');
+const hint=document.getElementById('hint');
+
+sendBtn.addEventListener('click',()=>{
+  const name=(nameInput.value||'').trim()||'匿名';
+  const text=(textInput.value||'').trim();
+  if(!text){ hint.textContent='先写点祝福内容吧'; return; }
+  const now=new Date();
+  const m={
+    id:Date.now()+'-'+Math.random().toString(16).slice(2),
+    name:name,text:text,
+    time:String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')
+  };
+  // 本地先落地：无论实时通道是否连上，预览/离线也能送出祝福并走完表情反馈＋弹小屏
+  addMessage(m);
+  cloudPush(m);
+  updatePassCodeByName(name);
+  textInput.value='';
+  hint.textContent='';
+  if(wallEntry) wallEntry.classList.add('show');
+  if(client&&client.connected){
+    client.publish(TOPIC,JSON.stringify(m));
+    pushToWechat(name,text);
+  }
+  celebrateFeedback(name);
+});
+
+/* ---------- 送祝福后的庆祝反馈：表情包＋撒花＋飘爱心 ---------- */
+var FACE='<circle cx="60" cy="64" r="38" fill="#f9e4b4" stroke="#c9a24b" stroke-width="2"/><path d="M42 62 Q47 55 52 62 M68 62 Q73 55 78 62" fill="none" stroke="#5c4320" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="40" cy="73" rx="5.5" ry="3.5" fill="#e29aa0" opacity=".65"/><ellipse cx="80" cy="73" rx="5.5" ry="3.5" fill="#e29aa0" opacity=".65"/><path d="M52 79 Q60 87 68 79" fill="none" stroke="#5c4320" stroke-width="2.6" stroke-linecap="round"/>';
+var STICKERS=[
+  {word:'谢谢你陪我过二十岁～', svg:
+    '<svg viewBox="0 0 120 120">'+FACE+
+    '<path d="M42 34 L60 10 L78 34 Z" fill="#c96b5b" stroke="#a85447" stroke-width="1.5"/>'+
+    '<circle cx="60" cy="10" r="4.5" fill="#e6b45a"/>'+
+    '<path d="M46 44 Q60 49 74 44" fill="none" stroke="#c96b5b" stroke-width="2" stroke-linecap="round"/></svg>'},
+  {word:'收到啦，超开心 ♥', svg:
+    '<svg viewBox="0 0 120 120">'+FACE+
+    '<path d="M60 112 C46 102 42 93 48 87 C53 83 58 86 60 90 C62 86 67 83 72 87 C78 93 74 102 60 112 Z" fill="#d4707a" stroke="#b85a64" stroke-width="1.2"/></svg>'},
+  {word:'干杯！二十岁见～', svg:
+    '<svg viewBox="0 0 120 120">'+FACE+
+    '<path d="M40 100 L46 100 L45 112 L41 112 Z M74 100 L80 100 L79 112 L75 112 Z" fill="#df8a45" stroke="#9b7c43" stroke-width="1.2"/>'+
+    '<path d="M40 100 L46 100 L43 108 Z M74 100 L80 100 L77 108 Z" fill="#f3d9a0"/>'+
+    '<path d="M43 95 L43 100 M77 95 L77 100" stroke="#9b7c43" stroke-width="1.5"/></svg>'},
+  {word:'你的祝福我收到啦～', svg:
+    '<svg viewBox="0 0 120 120">'+FACE+
+    '<path d="M26 40 l2.5 -6 2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 Z" fill="#d4ad5a"/>'+
+    '<path d="M94 46 l2 -5 2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 Z" fill="#8fb096"/></svg>'}
+];
+/* ---------- 留言小屏：打开 / 关闭 ---------- */
+function openSheet(){
+  if(!sheetMask) return;
+  sheetMask.classList.add('open');
+  sheetMask.setAttribute('aria-hidden','false');
+}
+function closeSheet(){
+  if(!sheetMask) return;
+  sheetMask.classList.remove('open');
+  sheetMask.setAttribute('aria-hidden','true');
+}
+document.getElementById('sheetClose').addEventListener('click',closeSheet);
+document.getElementById('sheetDone').addEventListener('click',closeSheet);
+if(sheetMask) sheetMask.addEventListener('click',function(e){ if(e.target===sheetMask) closeSheet(); });
+document.getElementById('openWallBtn').addEventListener('click',openSheet);
+
+function celebrateFeedback(name){
+  // 按钮反馈
+  sendBtn.classList.add('sent');
+  sendBtn.textContent='已送出 ✓';
+  setTimeout(function(){ sendBtn.classList.remove('sent'); sendBtn.textContent='发送祝福'; }, 2200);
+
+  var layer=document.createElement('div');
+  layer.className='fx-layer';
+  document.body.appendChild(layer);
+
+  // 中央表情包弹窗
+  var s=STICKERS[Math.floor(Math.random()*STICKERS.length)];
+  var pop=document.createElement('div');
+  pop.className='sticker-pop';
+  pop.innerHTML='<div class="sticker-art">'+s.svg+'</div><div class="sticker-bubble">'+
+    (name && name!=='匿名' ? name+'，' : '')+s.word+'</div>';
+  layer.appendChild(pop);
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ pop.classList.add('show'); }); });
+
+  // 撒花纸屑
+  var colors=['#b8453a','#c9a24b','#df8a45','#d98a96','#7fa389'];
+  for(var i=0;i<42;i++){
+    var c=document.createElement('span');
+    c.className='confetti-piece';
+    c.style.left=(Math.random()*100)+'vw';
+    c.style.background=colors[i%colors.length];
+    c.style.animation='confettiFall '+(1.8+Math.random()*1.4)+'s linear '+(Math.random()*.6)+'s forwards';
+    layer.appendChild(c);
+  }
+  // 飘起的爱心／表情
+  var emojis=['♥','🥂','🎉','✨','😊','♥','🎂','💛'];
+  for(var j=0;j<10;j++){
+    var e=document.createElement('span');
+    e.className='float-emoji';
+    e.textContent=emojis[j%emojis.length];
+    e.style.left=(12+Math.random()*76)+'vw';
+    e.style.animation='emojiRise '+(1.8+Math.random()*1.2)+'s ease-out '+(Math.random()*.9)+'s forwards';
+    layer.appendChild(e);
+  }
+  // 收起并清理
+  setTimeout(function(){ pop.classList.remove('show'); pop.classList.add('hide'); }, 2600);
+  setTimeout(function(){ layer.remove(); }, 3800);
+}
+
+/* ---------- 两个倒计时框各自：框内两页滑动，圆点跟随 + 点击圆点切换 ---------- */
+(function(){
+  var dotsWrap=document.querySelectorAll('.cd-dots');
+  for(var g=0;g<dotsWrap.length;g++){
+    (function(wrap){
+      var slider=document.getElementById(wrap.getAttribute('data-for'));
+      var dots=wrap.querySelectorAll('.cd-dot');
+      if(!slider||!dots.length) return;
+      function sync(){
+        var i=Math.round(slider.scrollLeft/slider.clientWidth);
+        for(var k=0;k<dots.length;k++) dots[k].classList.toggle('active',k===i);
+      }
+      slider.addEventListener('scroll',sync,{passive:true});
+      for(var k=0;k<dots.length;k++){
+        (function(idx){
+          dots[idx].addEventListener('click',function(){
+            slider.scrollTo({left:idx*slider.clientWidth,behavior:'smooth'});
+          });
+        })(k);
+      }
+      window.addEventListener('resize',sync);
+    })(dotsWrap[g]);
+  }
+})();
+
+/* ---------- 环节一：确认参加 → 环节二：放大生日参与凭证 ---------- */
+var passCodeValue='';
+function ensurePassCode(){
+  var el=document.getElementById('passCode');
+  if(!el) return '';
+  var code;
+  if(isHost()){
+    code='GXH20-HOST2007';                 // 主人专属固定码
+  }else{
+    var key='gxh-bday-invite-code';
+    code='';
+    try{ code=localStorage.getItem(key)||''; }catch(e){}
+    if(!code){
+      var chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      var tail='';
+      for(var i=0;i<6;i++) tail+=chars[Math.floor(Math.random()*chars.length)];
+      code='GXH20-'+tail;
+      try{ localStorage.setItem(key,code); }catch(e){}
+      pushPassCode(code);
+    }
+  }
+  el.textContent=code;
+  passCodeValue=code;
+  return code;
+}
+/* 点确认参加并填名字后：按名字拼音首字母生成专属码、推送确认参加通知给主人 */
+function confirmAttend(name){
+  var el=document.getElementById('passCode');
+  var key='gxh-bday-invite-code';
+  var code;
+  if(isHost()){
+    code='GXH20-HOST2007';                 // 主人专属固定码
+  }else{
+    var ini=nameInitials(name);
+    if(!ini){
+      var chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',tail='';
+      for(var i=0;i<6;i++) tail+=chars[Math.floor(Math.random()*chars.length)];
+      ini=tail;
+    }
+    code='GXH20-'+ini;
+    try{ localStorage.setItem(key,code); }catch(e){}
+  }
+  if(el) el.textContent=code;
+  passCodeValue=code;
+  try{ localStorage.setItem('gxh-bday-confirm-name',name||''); }catch(e){}
+  var ni=document.getElementById('nameInput');
+  if(ni && name) ni.value=name;            // 同步到送祝福输入框，省得重填
+  pushConfirm(name, code);                 // 通知主人：谁确认参加＋专属码
+}
+(function(){
+  var passView=document.getElementById('passView');
+  var confirmBtn=document.getElementById('confirmBtn');
+  var passDone=document.getElementById('passDone');
+  var nm=document.getElementById('nameModal');
+  var nmInput=document.getElementById('confirmNameInput');
+  var nmOk=document.getElementById('confirmNameOk');
+  var nmCancel=document.getElementById('confirmNameCancel');
+  var nmHint=document.getElementById('nameModalHint');
+  function openNm(){
+    if(!nm) return;
+    nmInput.value=''; nmHint.textContent='';
+    nm.classList.add('open'); nm.setAttribute('aria-hidden','false');
+    setTimeout(function(){ nmInput.focus(); },50);
+  }
+  function closeNm(){
+    if(!nm) return;
+    nm.classList.remove('open'); nm.setAttribute('aria-hidden','true');
+  }
+  function submitName(){
+    var n=(nmInput.value||'').trim();
+    if(!n){ nmHint.textContent='先填一下名字吧～'; return; }
+    closeNm();
+    confirmAttend(n);
+    if(passView){ passView.classList.add('open'); passView.setAttribute('aria-hidden','false'); }
+  }
+  var avConfirmBtn=document.getElementById('avConfirmBtn');  // C倒计时页本页生成，不跳转
+  function bindConfirm(btn){
+    if(!btn) return;
+    btn.addEventListener('click',function(){
+      if(!passUnlocked()) return;          // 10月1日前不开放专属码/凭证
+      openNm();                            // 先填名字，再领凭证并通知主人
+    });
+    if(!passUnlocked()){
+      btn.textContent='10月1日开放';
+      btn.disabled=true;
+    }
+  }
+  bindConfirm(confirmBtn);
+  bindConfirm(avConfirmBtn);
+  if(nmOk) nmOk.addEventListener('click',submitName);
+  if(nmCancel) nmCancel.addEventListener('click',closeNm);
+  if(nm) nm.addEventListener('click',function(e){ if(e.target===nm) closeNm(); });
+  if(nmInput) nmInput.addEventListener('keydown',function(e){ if(e.key==='Enter') submitName(); });
+  // 未到10月1日，主页确认参加副文案提示开放时间
+  if(confirmBtn && !passUnlocked()){
+    var ctaSub=document.querySelector('.confirm-cta-sub');
+    if(ctaSub) ctaSub.textContent='10月1日起开放确认参加，领取专属生日参与凭证';
+  }
+  if(passDone) passDone.addEventListener('click',function(){
+    if(passView){ passView.classList.remove('open'); passView.setAttribute('aria-hidden','true'); }
+  });
+})();
+
+/* ---------- 从倒计时页点「确认参加」跳来时，跳过拆信、直接定位到确认参加区 ---------- */
+(function(){
+  if(new URLSearchParams(location.search).get('goto')!=='confirm') return;
+  var env=document.getElementById('envelopeScreen');
+  if(env) env.style.display='none';
+  var wrap=document.querySelector('.wrap');
+  if(wrap) wrap.classList.add('revealed');
+  setTimeout(function(){
+    var cta=document.getElementById('confirmCta');
+    if(cta) cta.scrollIntoView({behavior:'smooth',block:'center'});
+  },200);
+})();
+
+/* ---------- 三视图切换：默认A主页 / ?p=arrival 到场证明 / ?p=countdown 倒计时 ---------- */
+(function(){
+  var p=new URLSearchParams(location.search).get('p')||'';
+  if(location.hash==='#arrival') p='arrival';
+  var env=document.getElementById('envelopeScreen');
+  var wrap=document.querySelector('.wrap');
+  var bView=document.getElementById('arrivalView');
+  var cView=document.getElementById('countdownView');
+  if(p==='arrival'||p==='countdown'){
+    if(env) env.style.display='none';
+    if(wrap) wrap.style.display='none';
+    var target=(p==='arrival')?bView:cView;
+    if(target){ target.classList.add('open'); target.setAttribute('aria-hidden','false'); }
+    if(p==='arrival'){
+      var unlocked=passUnlocked();
+      var lk=document.getElementById('arrivalLocked');
+      var op=document.getElementById('arrivalOpen');
+      if(lk) lk.style.display=unlocked?'none':'block';
+      if(op) op.style.display=unlocked?'block':'none';
+    }
+  }
+})();
+
+/* ---------- C 视图倒计时：数到 2027-10-12 00:00 ---------- */
+(function(){
+  var TARGET=new Date('2027-10-12T00:00:00+08:00').getTime();
+  var elD=document.getElementById('cD'),elH=document.getElementById('cH'),
+      elM=document.getElementById('cM'),elS=document.getElementById('cS');
+  var timer=document.getElementById('cTimer'),arrived=document.getElementById('cArrived');
+  if(!elD) return;
+  function pad(n){ return n<10 ? '0'+n : ''+n; }
+  var prevS='';
+  function tick(){
+    var diff=Math.max(0,TARGET-Date.now());
+    if(diff<=0){ timer.style.display='none'; arrived.classList.add('show'); return; }
+    var d=Math.floor(diff/86400000);
+    var h=Math.floor(diff%86400000/3600000);
+    var m=Math.floor(diff%3600000/60000);
+    var sc=Math.floor(diff%60000/1000);
+    elD.textContent=d; elH.textContent=pad(h); elM.textContent=pad(m); elS.textContent=pad(sc);
+    if(prevS!==pad(sc)){
+      elS.classList.remove('av-pulse'); void elS.offsetWidth; elS.classList.add('av-pulse');
+      prevS=pad(sc);
+    }
+  }
+  tick(); setInterval(tick,1000);
+})();
+
+var PY_INIT={A:'伌侒俺傲僾儑凒凹卬厫叆哀哎唉唵啀啊啽嗄嗌嗳嗷嗸嘊噯坳垇垵埃埯堓塧墺壒奡奥奧娭娾婩媕媪媼嫒嫯嬡安岇岙岰岸峖嶅嶴庵廒愛慠懊懓懝扷抝拗按挨捱揞摮擙敖敱敳昂昹昻晻暗暧曖枊柪案桉梎欸毐氨洝溰溾滶澚澳濭熬爊爱犴獒獓玵瑷璈璦痷癌皑皚皧盎盦盫瞹矮砹硋碍磝礙罯翱翶翺聱肮胺腤艾芺荌菴萻葊蓭蔜蔼薆藹螯袄襖誝諳謷謸譪譺谙豻貋躷軪遨醠銨銰錌錒鎄鏊鏖鑀铵锕锿镺閡闇阿隌隘隞隩雸霭靄靉鞌鞍韽餲馣馤騃驁骜骯鮟鰲鱫鳌鴱鵪鶕鷔鹌黯鼇',B:'不丙並丷亳仈仌仒仢伯伴伻佈佊佖佨佰併侼便保俵俻俾倂倍倴偋偝偪偹傍備傡傧傰僃僠僰儐儤儦八兵冫冰別别剝剥办勃勏勹勽包匕北匾半卑博卜卞卟叐变叭吡吥吧呗咇咘哔哱哵哺唄啚啵喸嗶嘣嚗坂坋坌坒坝坢坺垪垹垻埄埗埠埲堛堡堢報塝塴墂墢壁壩备変夶夿奔奙奟奰妣妭妼姅婊婢媬嫑嬖嬶孛孢孹宝宲宾寎寚寳寶屄岅岜峅峇峬崩嵭嶓巴巼币布帗帛帮幇幖幚幣幤幫并幷庇庍庯庰庳廍廦弁弊弝弻弼彃彆彪彬彼徧徶忁必忭怉怑怖怭怲怶悑悖悲惫惼愂愊愎愽憊憋懪扁扒扮扳抃把抜报抦抪抱拌拔拜拝拨挀挬捌捕捗捠捭捹掤掰揙揹揼搏搒搬摆摈摒摽撥撪播擘擯擺攽敗敝斃斌斑斒昁昄昞昪昺晡暴曓本朳朼杓杯板枈枹柀柄柈柏柨柭柲标栟栢栤桮桳梆梐梖梹棅棒棓椑椕楅楍榌榜槟標檗檦檳欂欛步歨歩殡殯比毕毖毙毴氷汃汳汴沘泍波泵浜浡淲淿渀渤湢湴溊滗滨滭滮潷濒濞濱濵瀌瀕灞灬炞炦炳焙煏煲煸煿熚熛爂爆爸版牑牓牔牬犇犕犦犮犻狈狛狴狽猈猋猵猼獖獘獙獱玐玢玣玤玻珌珤班珼琣琫琲瑸璧璸瓝瓟瓣瓪瓸瓿甂甏甭畀畁畚畢疕疤疪病痭痹痺瘢瘪瘭癍癟癶癷癹白百皕盃盋眪睤矲砏砭砵碆碑碚碥碧磅磦礡礴祊禀禆禙秉秕秚秡稖稗稟稨穮窆窇窉竝竡笆笓笔笣笨笾筆筚箄箅箆箔箥箯篦篰篳簙簸簿籩粃粄粊粑粨粺糄糒糪紴絆絔絣綁綳綼緥編緶縍縪繃繴繽绊绑绷缏编缤缽罢罷罼羓翉耙聛肑胈胉背胞脖脿腷膀膊膑膘臂臏臕舨般舭舶艊艑艕芭苄苝苞苩苪苯苾茇荜荸荹莂菝菠菢菶萆萞萡萹葆葧蒡蓓蓖蓽蔀蔈蔔蔽蕔薄薜薭藊藣藨藵蘗虌虣虨蚆蚌蚫蛂蛃蛽蜌蜯蝂蝙螌螕蟞补表袌袐袚被袯袰袹補裨裱褊褒褓褙褩褾襃襅襏襒襞襣襬襮覇覍觱詖詙誁誖誧諘謗謤譒變诐谤豍豝豩豰豳豹貏貝貱貶賁賓賔賲贁贆贔贝败贬贲赑趵跁跋跛跸踄踣蹕蹦蹩蹳躃躄軰軷輩輽轐辈辡辦辧辨辩辫辬辮辯边辺迸逋逩逬逼遍避邉邊邠邦邫邲邴邶郣郥部郶鄁鄙鄨鄪醭釆釛釟鈀鈈鈑鈵鈸鈽鉋鉍鉑鉡鉢鉳鉼鋇鋍鋲錛錶錻鍽鎊鎛鎞鏎鏢鏰鐴鐾鑌鑣鑤鑮钚钡钣钯钵钸钹铂铇铋锛镈镑镔镖镚镳閇閉閍閞閟闁闆闭阪陂陃陛雹霦霸靌靐靤靶靽鞁鞆鞛鞞鞤鞭鞴鞸韛韠頒顮颁颩颮颰颷飆飇飈飊飑飙飚飶飹飽餅餑餔餠餢餺饆饱饼饽馎馛馝馞駁駂駜駮驃驆驋驫驳骉骠骲骳髀髆髈髉髌髕髟髩髱髲鬂鬓鬢魃魓魞魬鮁鮅鮊鮑鮩鯾鯿鰏鰾鱉鱍鲃鲅鲌鲍鲾鳊鳔鳖鳪鳵鳻鴇鴘鵏鵓鵖鵯鷝鷩鸔鸨鹁鹎鼈鼊鼥鼻齙龅龞',C:'丑丒丛丞串丳乗乘亍产仇从仓仦仧仩仯仺伜传伡伥伧伬伺佌佽侈侘侙侟侧侪侱侴促俥俦俶倀倅倉倕倡倸偁偆偖偛偢偨偲側偿傖傗储傪催傳傸傺僘僜僝僢儃儊儏儔儕償儭儲儳充兏冁冊册冲凑凔凗処出刅刌刍创初刬刱刺刾剉剏剒剗剙創剶剷劖勅勑勦勶匆卶厂厕厝厠厨厰参參叄叅叉叢叱叺吃吋吜吵吹呈呎呲哧唇唓唱啋啐啛啜啴啻喍喘喫喰嗏嗔嗤嘃嘈嘗嘬嘲嘼嘽噄噇噈噌嚋嚐嚓嚫嚵嚽囃囅囆囪囱圌场坻坼垂垐垑垞埀城埕埫埰埱堘堲場堾塍塖塲塵墀墄墋墔壥处夎夦奼妛姹娍娕娖娼婃婇婤婥婵婼媋媨媰媸嫦嬋嬠嬦嬨存孮孱宠宬宸寀察寵寸尘尝尺层層屮岀岑岔岻峸崇崈崔嵖嵢嵯嵳嵼嵾嶆嶉嶒巉巐巑巛川巢巣差帱常幝幢幨幬幮床庛庱廁廚廛廠弛弨彨彩彲彳彻徂徎従徔徖徜從徸徹忏忖忡忩忰忱怅怆怊怞怱怵恜恥恻悜悤悰悴悵惆惙惝惨惩惭惷惻愁愖愴愺慈慒慗慘慙慚慛憁憃憆憏憕憡憧憯憱憷懆懘懤懲懴懺成戳才扠扯承抄抶抻抽拀拆拵拺持挫挰挿捵捶掁採掣措掺插揣揨揰揷搀搊搋搐搓搥搽摌摏摐摚摛摤摧摲摴摻撐撑撡撤撦撮撺擉操擦攃攙攛攡敇敊敐敕敞斥斮斶斺旵旾昌春昶晁晟晨晿暙暢暰暷曟曹曺曽曾朁朝朾朿杈材村杘杵杶杻杽枞枨柌查柴柷柽栦栨梣梴棇棌棎棖棤棦棰椆椉椎椘椙椽椿楚楮榇榋榱槆槌槎槯槽樄樅樔樗樬樷橁橕橙橱橻檉檙檚檫櫄櫉櫕櫥櫬欃欉欌欑次欩欪欻欼歂歘歜歠此歭歯殂残殘殠殩毚毝毳氅氚汆汊汌池沉沖沧泚泟洆测浐浱浺浾涔涰淐淙淬淳測湁湊湌湹湻溗滀滁滄滣滻漅漎漕漗漘漦漼潀潨潮潹潺澂澄澈澊澯澶濋濢濨濸瀍瀓瀺灇灛灻灿炊炒炽烢烾焠焣焧焯焻煁煘煼熜熶熾燀燦燽爘爜爞爡爨爯牀牊牎牕牚犉犓犨犫犲猖猜猝猭猹獊獑獕玔玚玼珁珫珵珹珿琛琡琤琩琮瑃瑏瑒瑳瑺瑽璀璁璨璴瓷瓺瓻甆甞產産畅畜畟畴畻畼疀疇疢疩疮疵痓痤痴痸瘁瘄瘈瘎瘛瘡瘥瘯瘳癡皉皗皠皴眧眵睈睉睬睶瞅瞋瞛瞝瞠瞮矁矗矬砗础硟硨硩硳硶碀碜碴磁磋磛磢磣磪磭礎礠礤礸祠祡禅禪秅秤称程稠稱穇穪穳穿窓窗窚窜窲窻竀竁竄竌竐竲竴竾笒笞笧筂策筞筬筴筹箎箠箣箺篅篘篡篨篪篵篸簅簇簎簒籌籿粋粗粚粣粲粹糍糙紁純紣紬絀絒絘絺絾綝綢綵綷綽緟緫緽緾縒縗縝縩縬繛繟繱纏纒纔纯绌绰绸缞缠罉罺罿羼翀翄翅翆翠翤翨耖耡耻聅聡聦聪聰肏肔肞肠胣胵脀脃脆脞脣脨脭脺腄腏腟腠腸膓膗膥膪膬膵臅臎臣臭臰臿舂舛舡舩舱船艖艙艚艟艬艸艹芆芻苁苌苍茈茌茐茝茞茦茨茬茶茺荈草荎荝荿莀莐莗莝莡莼莿菖菗菙菜萃萅萇萗萴萶葱蒇蒓蒢蒫蒭蒼蓌蓛蓫蓯蓴蓸蔖蔟蔡蔥蔯蕆蕏薋薒薵薼藂藏藸處虘虫虿蚇蚕蚩蚳蛏蛓蛼蜍蝅蝉蝩蝽螆螥螬螭螴蟌蟐蟬蟲蟵蟶蟾蠀蠆蠢蠶蠺衝衩衬袃袲袳裁裎裧裭裮裯褈褚褫褿襊襙襜襯覘觇觕觘触觸訍訦訬訵詞詧詫誎誗誠誯誴誺諂諃諔諶謓謘謥謲謿譂讇讎讐讒讖词诚诧谄谌谗谶豖豠豺貙財貾賗賜賝賨賩賰賶贂财赐赤赪赬赿趀趁趂超趍趎趗趠趡趩趻跐跮跴踀踆踌踔踟踧踩踳踸踹蹅蹉蹖蹙蹭蹰蹴蹵蹿躇躊躔躕躥躦車軙輟輲輳輴轈车辍辏辝辞辤辭辰辴辵辶辿迟迠迧逞逪逴遄遅遚遟遪遫遲遳邨郕郴鄐鄛鄵鄽酁酂酢酧酫酬酲醇醋醕醜醝醦醻采釧釵鈂鈔鉆鉏鉓鉹銃銐銟銼鋋鋑鋓鋤鋮鋹鋿錘錞錩錯鍖鍤鍯鎚鏙鏛鏟鏦鏪鏳鏿鐣鑔鑡鑱鑶鑹钏钗钞铖铲铳锄锉错锠锤锸镡镩镲镵镸閦閳閶闖闡闯阊阐阷陈陙除陲陳隀雌雏雔雛雠雴霃靗靫韂韔頙頳顀顇顣顫颤飡飭飺餈餐餷饎饓饞饬馇馋馳騁騘騬騲驂驄驓驰骋骖骢骣骴髊鬯魑魗鮆鯎鯙鯧鰆鱨鲳鲿鴜鴟鵄鶉鶒鶞鶨鶬鶵鶿鷀鷐鷘鸀鸧鸱鹑鹚鹺鹾麁麄麎麤麨麶黐黜黪黲鼀鼂鼌鼚齒齓齔齜齝齣齪齭齹齼齿龀龊龡',D:'丁东丟丢丹乧亣亶亸仃代仾伄伅伔佃但低侗侢俤倒倲偙偳傎傣僀働僤儅儋兊兌兑党兜兠典冬冻凋凍凙凟凳凼刀刁刂刐刟到刴剁剟剢剫剬剳动動勯匒匰匵单単厎厧厾叇叠叨叮叼吊吨吺呆呔呧呾咄咑咚哆哋哒哚唗唙唞啇啖啗啲啶啿喋喥單嗒嗲嘀嘚嘟嘾噉噔噠噵噸噹嚁嚉嚪嚲嚸囤地圵坔坘坫垈垌垖垛垜垤垫垯垱埊埞埬埭埵堆堕堞堤堵塅塠墊墑墥墩墪墬墮墯墱墶壂壋壔多夛大夺奃奌奝奠奪奲奵妉妒妬妲姛娣娻婝婰婸媂媅媏嫡嬁嬞嬻宕定对导対對導尮屌岛岱岽峌峒島崜崠崬嵟嵣嵮嵽嵿嶋嶌嶝嶞嶳嶹巅巓巔帄帎帒帝带帯帶帾幉庉底店度廗廸弔弟弤弴弹弾彈当彫彽待得徚徳德忉忊怛怟怠怼恎恫恴悳悼惇惦惪惮惰惵愓慸憚憜憝憞憺懂懛懟戙戜戥戴扂打扚扥扽抌抖抵担拞挅挆挏挕挡捣捯掂掇掉掋掸揲搗搭摕撉撘撢撣撴擋擔擣攧攩敁敌敓敚敟敠敦敪敵斗斣断斷旦旳昳昸曃曡朩朵朶朷杕杜東枓枤柁柋柢柦柮栋桗档梊梑梪棏棟棣椗椟椡椣椯椴楯槇槙槝樀橂橔橝橷檔檤櫈櫝欓歹殆殚殜殦殫殬殰段殿毈毒毭毲氎氐氘氡氭氮氹汈汏沊沌沓泹洞浢涜涤涷淀淂淡渎渡渧湩滇滌滴潒潡澢澱澸澹濎濧瀆瀩瀻灙灯炖炟点焍焘煅燈燉燵燾爹牃牍牒牘牴犊犜犢狄狚独猠獃獤獨玎玓玬玳玷珰珶琔琱琽瑇瑖璒璗璫瓄瓙瓞瓭瓽甋甔甙电甸畓畗畣畳當疂疉疊疍疔疸痘痥痽瘅瘨瘩瘹癉癚癜癫癲登的皾盗盜盪盯盹盾眈眔眣眰眱睇督睹瞊瞗瞪短矴砀砃砘砥硐碇碉碓碘碟碠碡碫碭碲碷磓磴磸磾礅礑祋祶祷禂禘禫禱秺稲稻窎窞窦窵竇竨端竳笃笗笚笛笪第等答筜箌箪箽篤篴篼簓簖簜簞簟簤簦簹籪籴糴紞紿絧絰綐綞緞締緿繨繵纛绐绖缍缎缔羍羝翟翢翿耊耋耑耵耷耼耽聃聜聢聸肚胅胆胨胴脰腅腖腚腣腶膽臷舠舵艓艔艜艠艡芏苖苳苵荅荙荡荰荳荻菂菄菧菪菿萏萣董葮蒂蒧蓞蓧蔋蔐蔕蔸蕇蕩蕫薘薡薱藋藡蘯虭虰蚪蚮蛁蛋蜑蜔蜨蜳蝀蝃蝊蝳蝶螙螩螮蟷蟽蠧蠹衜衟衴袋袛裆裰裻褋褍褝褡褺襌襠襨襶覩覴覿觌觛觝訂訋詄詆詚誕読調諌諜諦譈譡譵讀讜讟订诋诞读调谍谛谠豄豆豋豴貂貸賭贉贕贷赌赕趃趆趓趤趸跌跕跢跥跶跺踮踱踲踶蹀蹈蹎蹛蹢蹬蹲蹾躂躉躖躭躱躲軃軇軑軚軧軩轪达迏迖迚迨迪迭迵逇递逓逗逮逹逿遁道達遞遯遰邓邸郖郸都鄧鄲酊酘醏釖釘釣釱鈄鈍鈟鈬鉪銩銱鋌鋽錖錠鍀鍉鍍鍛鍴鎉鎝鏑鐓鐙鐜鐤鐸鐺鐽鑃鑟钉钓钝钿铎铛铞铤铥铫锝锭锻镀镝镦镫镻閗闍闘闣阇阘队阧阺阽陊陏陡陦陮隄隊隝隥隯雕電雼雿霘霮霴靆靛靪靮靯靼鞑鞮韃韇韣韥頂頓頔頕頧顁顚顛顶顿颠飣飿餖饏饤饳饾馰馾駧駳騳驐驔骀骶髑髢髧鬄鬥鬦鬪鬬鬭魛魡鮉鮗鮘鮵鯛鯟鯳鰈鱽鲷鲽鳭鴏鴠鴭鵰鵽鶇鶫鸐鸫黕黛點黨黩黮黱黷鼎鼑鼕鼦齻龖龘',E:'二佴侕俄偔僫儿児兒刵匎卾厄厼吪呃呝咡咢咹唲噁噩囮垩堊堮奀妸妿姶娥娿婀尒尓尔屙屵岋峉峎峏峨峩崿廅弍弐恩恶悪惡愕戹扼搤搹摁擜枙栭栮樲櫮歞歺毦洏洱涐湂煾爾珥珴琧痾皒睋砈砐砨硆磀礘粫而耳聏胹腭苊荋莪萼蒽蕚薾蚅蛾蝁衈袻覨訛詻誀誐誒諤譌讍讹诶谔豟貮貳贰趰軛軶輀轜轭迗迩遌遏遻邇鄂鈋鈪鉺鋨鍔鑩铒锇锷閼阏阨阸陑隭鞥頋頞頟額顎颚额餌餓餩饵饿駬騀髵魤魥鮞鰐鰪鱷鲕鳄鴯鵈鵝鵞鶚鸸鹅鹗齃齶',F:'丰乀乏乶仏付仮仹份仿伏伐伕佛佱俌俘俛俯俷俸倣偑偩偾傅傠僨僼兝兺冨冯冹凡凢凣凤凨凫凬凮分刜剕副勫匐匚匥匪厞反发吠否吩呋咈咐哛哹唪啡嘸噃坊坟坲坿垘垡垺埅堏堸墦墳夆复夫奉奋奜奮奿妃妇妋妚妢妦妨姂姇娐婏婓婔婦媍嬎嬏嬔孚孵富寷封尃屝岎岪峊峯峰崶巿帆帉幅幞幡幩府废廃廢弅弗弣彂彿復忛忿怤怫悱愤憣憤懯房扉払扶抚拂拊捀捬摓撨撫放敷斐斧方旉旊旙旛昉昐昘昲暃曊朆朌服朏杋杮枋枌枎枫柉柎柫栰栿桴桻梤梵梻棐棥棴棻棼椨椱楓榑榧樊橃橎橨檒櫠殕氛氟氾汎汸汾沣沨沷沸法泛泭洑浌浮浲涪淓淝渄渢湗溄滏滼漨澓濆濷瀪瀵瀿灃灋炃炥烦烰烽焚焤焨煈煩燌燓燔父牥犎犯狒猆猦玞玸珐琈琒琺璠瓬甫甮甶畈畉畐番疯疺疿痡痱瘋癁癈発發盕盙盽眆瞂瞓矾砆砜砝砩碸礬祓祔福禣秎秿稃稪竎竕符笩笰笲笵筏筟箙範篈篚簠籓籵粉粪粰糐糞紑紛紡紨紱紼絥綍綒綘緋緐緮縛縫繁繙纷纺绂绋绯缚缝缶缹缻罘罚罦罰罸羒羳羵翂翇翡翻肤肥肦肪肺胇胐胕腐腑腓腹膚膰膹舤舧舫艀艂艴芙芣芬芳芾苻茀范茯茷荂荴莩菔菲萉萯葍葑蒶蕃蕜蕟蕡蕧薠藅藩蘩蘴虙蚄蚠蚡蚥蚨蚹蛗蜂蜅蜉蜚蜰蝜蝠蝮蟦蠜蠭衭衯袝袱裦裶複褔襆襎襥覂覄覅覆訃訉訜訪詂誹諨諷讣讽访诽豐豧豮豶負販費賦賵賻负贩费赋赗赙赴趺趽跗踾蹯躮軓軬輔輹輻轒轓辅辐返逢邞邡郙郛鄜鄷酆酚酜醱釜釡釩鈁鈇鈖鉘鉜鋒錺鍅鍑鍢鎽鏠鐇鐢鐨鐼钒钫锋镄閥闏阀阜阝防附陚陫隫雬雰霏霻靅靊非靟韍韨頫風颫颿飌风飛飜飝飞飯飰餥餴饙饭馚馡馥馩馮駙騑騛驸髣髪髮髴鬴魴魵鮄鮒鮲鯡鰒鰟鱕鱝鲂鲋鲱鲼鳆鳧鳬鳯鳳鳺鴀鴋鴌鴔鵩鶝鶭鷭麩麬麱麷麸黂黺黻黼鼖鼢鼣',G:'丐丨个丱乖乢乹亀亁亇亘亙仠仡估伽佝佮佹侅侊供俇個倌倝傀傦僙僱光公共关冈冎冓冠冮凅凎凲刚刮刯刽刿剐剛剮割劀劊劌功勂勾匃匄匌匑匔匦匭匱卦厬厷叏古叧各吿呄告呙呱呷咁咕咣咯咼哏哥哽哿唂唃唝啒啩啯嗝嗰嘎嘏嘓嘠噶囯囶固囻国圀國圪圭坩坬坸垓垙垝垢埂埚堈堌堝堩堽塥塨墎夃够夠夬夰妫姑姟姤姯姽媯媾嫢嫴嬀孤宄官宫宮寡尕尜尬尲尳尴尶尷岗岡岣峐峺峼崓崗崞崮嶡巂工巩巬巭帰帼幊幗干幹广広庋庚庪廆廣廾弓彀彁彉彍归忋忓怪恑恠恭悹悺惃惈惯愅感愩愲慐慖慣戅戆戈戓戤戨扞扢拐拱拲挂挌挭掆掛掴掼揯搁搄搆搞搿摑摜摡摫撀撌撗擀擱攰攱改攻攼故敋敢旮旰昋晐晷暅暠更朹杆杚杛杠杲构果枴枸柑柜柧柺栝栱根格桂桄桧桿梏梗棍棝棡棺椁椝椢椩概榖榦榾槀槁槅構槓槔槨槩槪槶槹槻槼樌橄橭橰檊檜檺櫃櫊櫜櫷欟歄歌歸毂毌氿汞汩汵沟沽泒泔泴洸浭涫淈淉淦港湀溉溝滆滒滚滜滾漍漑漧潅澉濄濲瀔灌灨灮炗炚炛烡焵焹焿煱煹熕爟牨牫牯牱牿犅犵犷狗猓猤獦獷玍玕玽珖珙珪琯瑰璝璭瓂瓌瓘瓜甘畊畡疘疙疳痯痼瘑瘝癏癐癸皈皋皐皯皷皼盖盥盬盰睔睴睾瞡瞶瞽矔矸矼硅硌碽磙礶祪祮祰祴祻祼禞禬秆稁稈稒稾稿穀窐窤竿笟笱笴筀筦筶筸筻箇箉箍箛管篐篙篝簂簋簳簼粓粿糓糕糼紺絓絚絠給絯綆綱綶緄緪緱緺縆縎縞纥纲绀给绠绲缑缟缸罁罆罐罓罛罟罡罣罫羔羖羙羮羹羾耇耈耉耕耿聒聝肐肛肝股肱胍胱胳胿脵腘膈膏膕膭臌臦臩臯臵舘舸艮芉芶苟苷苽茖茛茥茩茪荄莄莞莻菇菒菓菮菰葛葢蒄蓇蓋蓕蓘蔉蔮薣藁藳虢虼蚣蚼蛄蛊蛌蛒蛫蜾蝈螝蟈蟡蠱衦衮袞袧袼袿裓裹褁褂褠襘覌規覯観觀观规觏觚觡觤觥觵訽詁詌詬詭該詿誥諽謌謴诂诖诟诡该诰谷豥豿貢貫貴賅賌賡購贑贛贡购贯贵赅赓赣赶趏趕跟跪踻躀躬躳軌軱軲輁輄輠輥輨輵轂轕轨轱辊辜迀过逛逧過遘遦邽郂郌郜郠郭酐酤釓釭鈎鈛鈣鈲鈷鉤鉻銧銽鋯鋼錁錧錮錷鍋鎠鎶鏆鐹鑵钆钙钢钩钴铬锅锆锢镉镐関閣閤閨闗關闺阁阣陒陔隑隔雇雊雚革鞈鞏鞲鞷鞼韐韚韝韟顧顾颪颳餎餜館餶餻馃馆馉馘騔騧騩骨骭骼骾高髙髸鬲鬶鬹鬼魀魐鮌鮕鮭鮯鯀鯁鯝鰔鰥鱖鱞鱤鱥鱹鲑鲠鲧鲴鳏鳜鳡鳤鳱鴐鴚鴣鴰鴿鶊鶻鷎鷱鸛鸪鸹鸽鹄鹒鹘鹳黆鼓鼔鼛龏龔龚龜龟',H:'丆乎乕乥乯互亥亨仜伙会佄何佪佫佷佸侯俒俰俿候倱偟傐傼僡儫儶兤兯冱冴凰函凾划剨劃劐劾化匢匫匯卉华厈厚号叿合后吙含吰吼吽呍呵呼咊和咍咟咴咶哄哈哕哗哠哬哻哼唅唤唬唿啈啝喉喊喖喙喚喛喝喤嗀嗃嗊嗐嗥嗨嗬嘑嘒嘝嘩嘷嘿噅噑噕嚄嚆嚎嚖嚛嚝嚡嚯嚾嚿囘回囫囬圂圅圚圜坏垀垎垕垬垳垾埖堚堠堭堼塃塰墴壊壑壕壞壶壷壺夥夯夻奂奐奛奤奯好妅妎姀姡姮娂娢婎婚婟婲婳媈媓媩嫨嫭嫮嫿嬅嬒嬛孈孩宏宖宦害宺寉寏寒寣寭寰屶屷屽岵岾峆峘崋崡崲嵅嵈巟帍帿幌幑幠幻廻廽弖弘弧彋彗彙彚很徊後徨徻徽忶忽怀怘怙怳恆恍恏恒恗恚恛恢恨恵悍悎悔悙患惑惒惚惛惠惶愌愰慁慌慧憓憨憾懐懳懷懽或戯戶户戸戽扈抇护抲拫拻挥捇捍换掍掝揈換揮搰搳摢摦撔撖撝撶撼擐攉攌敆斛斻旤旱昈昊昏昒昦昬晃晄晎晖晗晘晦晧暉暤暭暳暵曂曍曤曶曷會朚杭杹枑枠柇核桁桓桦梒梙梡棔椃椛楁楇楎楛楜楻榥槐槥槬槲槴槵横樺橞橫檅檓檴櫎櫘櫰欢欱歑歓歛歡殙殨毀毁毇毜毫毼氦汇汉汗汯汻沆沍沎沪河泋泓泘洃洄洉洪洹活浍浑浒浛浣浤浩浫海涆涣涥涵涸涽淏淮淴混渙渮渱渹渾湏湖湟湱溷滈滉滑滙滬滸滹漢漶漷潂潓潢潶澅澋澏澒澔澕澣澮澴濊濠濩瀈瀖瀚瀤瀫灏灝火灰灳灴炾烀烆烉烘烠烣烩烸焀焃焊焓焕焝焢煂煇煌煥煳煷熀熆熇熩熯熿燬燴燺爀爳犼犿狐狟狠狢猂猢猴猾獆獋獔獚獩獲獾玒玜环珩珲琀琥琿瑍瑚瑝璜璤璯環瓛瓠瓳甝画畫畵痐痕痪瘊瘓瘣癀癋癨皇皓皔皜皝皞皡皥皩皬盇盉盍盒眓睅睆睧睯睳睺瞺矆矐矦砉硔硘硡硴碋磆磺礉祜祸禈禍禾秏秮秳秴秽穒穔穢穫竑竓竤笏笐筕筨箶篁篊篌篕篲簄簧籇籺粐粠粭糀糇糊糫紅紇紘紦紭絎絗絙絵綄綋綔緩縠縨繉繢繣繪繯红纮绗绘缋缓缳罕羦翃翙翚翝翬翭翮翯翰翵翽耗耠耯耲耾聕肒肓肣胡胲胻脝膴臛舙航艎艧芐芔花芲苀苰苸茠茴荁荒荟荤荭荷莟获菏菡華萀萂萈萑葒葓葔葟葫葷蒊蒦蒿蔊蔛蔧蔰蕐蕙蕻薃薅薈薉薧薨藧藱藿蘅蘤蘫蘳蘹蘾虍虎虖虝號虷虹虺蚘蚝蚢蚵蚶蛔蛕蛤蛿蜖蜬蜭蝗蝴螒螖螛螜蟥蟪蠔蠖蠚衁衚衡袆袔裄褐褘褢褱覈觟觨觳訇訌訶訸詤詥詪詯話詼誨誮諕諙諢諣諱諻謊謋謞謼譀譁譓譭譮護譹譿讙讧讳诃诙话诨诲谎谹谼谽谾豁豃豗豞豢豪豲貆貈貉貛貥貨賀賄货贺贿赫趪踝軣軤輝輷轋轘轟轰轷辉迒还迴逅逥逭遑還邗邩邯郃郇郈郝鄇鄗鄠酄酣酼醐醢釪釫釬鈜鈥鉌鉮鉷銲銾鋎鋐鋘鋡錵錿鍃鍙鍠鍧鍭鍰鍸鎤鎬鏵鏸鐄鐬鐶鑅鑉鑊钬铧铪锪锽锾镬镮閄閈閎閧閽闀闂闔闠闤闬闳阂阍阓阖阚阛隍隓隳隺雈雐雗雽霍霐霟靃靍靎靏靧鞃鞎鞨韄韓韩韹頀頇頏頜頦頮頶頷顄顥顪顸颃颌颒颔颢餀餛餬餭餯餱饚饸馄馠馯駭駴駻騜騞驊驩骅骇骸骺鬍鬟鬨鬫魂魟魧魱魺魽鮜鮰鯇鯱鯶鯸鰀鰉鰗鰝鰴鱑鱟鱯鲄鲎鲘鲩鳇鳠鳸鴅鴴鴻鵆鵍鵠鶘鶡鶦鶮鶴鶾鷨鷬鸌鸖鸻鸿鹕鹖鹤鹮鹱麧麾黃黄黉黊黌黑黒鼲鼾齁齕龁龢',J:'丌丩丮丯丼举久乆九乣乩乫乬亅井亟交京亰亼亽仅今介件价伋伎伒佳佶佼侥侭侰侷俊俓俭俱俴倃倔倞借倢倦倨倶倹假偈健偮偼傋傑傕傢傹僅僒僟僥僦僪僬僭僵僸價儁儆儉儌儘兓兢具兼兾冀冂冋冏军冣决冿净凈减凚几凥击刉刏刔刦刧刭刼剂剄剑剞剣剤剧剪剱剿劂劇劋劍劎劑劒劔劗加劤劫劲劵劼勁勌勣勥勪勬勮勼匊匓匛匞匠匶匷卙卩卪即卷卺卽厥厩厪及叚叝句叫叽吉君吤呁呌呟咀咎咭哜唊唧唫啹啾喈喞喼嗘嗟嘂嘄嘉嘦嘰噍噘噤噭噱嚌嚍嚼囏囝囧圾圿均坓坕坖坙坚坰垍埈埉埍埐埛埧基埾堅堇堦堺堻堿塈塉境墐墹墼壃壉壗夅夹夾奆奖奨奬奸奺妀妌妓妗姐姖姜姞姢姣姦姧姫姬姰娇娟娵婅婕婙婛婧婮婽媎媘媫嫁嫅嫉嫤嬌嬓嬧孂孑孒孓季宑家寂寄寋寖寠寯将將尐尖就尽局居屆届屐屦屨屩屫岊岌岕岠岬峜峤峧峻崌崛崨嵆嵇嵥嵴嵹嶕嶜嶠嶣嶥嶯嶻巀巈巠巨巪己巹巻巾帣幏幜幯幵幾庎庴廄廏廐廑廭建弆弜弡弪弳弶弿彅彊彏彐彑彶径徑徛徣徤徦徺徼忌忣忦怇怐怚急恔恝悈悸惊惍惎惤惧愱愳慦慻憍憠憬憰憼憿懅懏懻懼戄戋戒戔戛戞戟戢戩截戬扃扴技抅抉抸拁拒拘拠拣拮挍挗挙挢挤挶挸捁捃捄捐捔捡据捲捷掎掘接掬掲掶揀揂揃揤揪揫揭搅搛搢摎摪摷摾撃撅撟撠撧撹撿擊擑據擠擧擮擶攈攟攪攫敎救教敧敫敬敽敿斍斚斝斠斤旌旍旔旡既旣旧昅昛晈晉晋晙景晶暕暞暨暩暻曁曒曔朞机朻杢杦杰极枃枅枧架枷柩柬柾栫桀桊桔桕桝桨桱桷桾梘梜梞梮梷检棘棞椄椇椈椐椒検椵椷椾楐楗楫楬極楶榉榎榗榘榢榤槉槚槣槳槿樛樫樭橘橛橜機橶橸橿檋檕檝檞檟檢檵櫅櫤櫭櫸櫼欅欍欔欮歏歫歼殌殛殣殧殭殱殲毄毑毠毩毱毽氒江汣汫汬汮汲決沮泂泃泇泦泬泲泾洁洊洎洚津洰浃浄浆浇济浕浚浸浹浻涇涓涧涺淃淗淨済渐減湒湔湕湝湨湫湬溅溍滐滘滰漃漈漌漖漸漿潐潔潗澃澆澗澽激濅濈濜濟濬濺瀐瀞瀱瀳瀸瀽灍灚灸炅炬炯烄烥烬烱焆焌焏焗焦焳煍煎煚煛煡煯熞熦熲熸燇燋燛燞燼爑爝爴爵牋牞牮犄犋犌犍犑犗犟犱狊狙狡狤狷猄猏猳獍獎獗獥獧玃玑玖玠玦玨玪玾珈珏珒珓珔珺琎琚琻琾瑊瑐瑨瑴瑾璄璟璡璣璥璬璶瓹甲界畍畕畯畸畺畿疅疆疌疖疚疥疦疽疾痀痂痉痎痙痵瘕瘚瘠癠癤癪皀皆皍皎皦皭皲皸皹监盡監眗眷睊睑睛睠睫睷瞷瞼矍矜矝矡矩矫矯矶砄砎砛砠硷碅碊碣碱磯磵礀礁礆礍礓礛祭祲禁禝禨秔秬积秸稉稘稩稭稷稼稽穄穊積穖穚穧究穽窌窖窘窭窶竞竟竣竧竫竭競竸笄笅笈笕笳笺筋筓筥筧简箋箕箘箟箭箿節篯簊簡簥簴籍籛粔粳粷精糋糘糡糨糺糾紀紒級紟紤紧絅経結絕絜絞絭絳絶絸絹經綗継緊緘緝縉縑縳績繋繝繭繮繳繼纐纠级纪经结绛绝绞绢继绩缄缉缙缣缰缴罝罥罽羁羂羇羈羯翞翦耞耟耤耩耭聙聚聥肌肩肼胛胫胶脊脚脛脧脻腈腒腱腳腵膌膙膠膲臄臇臫臮臶臼舅舉舊舏舰艍艥艦艰艱艽芁节芥芨芰芵苣苴茄茍茎茤茧茭茮茳荆荊荐荕荚荠荩莒莖莙莢莭菁菅菊菌菤菨菫菹菺萛葁葌葏葥葪葭蒋蒟蒹蒺蓟蓳蓵蔇蔣蔨蔪蕀蕉蕑蕝蕨蕳蕺薊薑薦薺藆藉藎藠蘎蘏蘔蘜蘮蘻虀虃虠虡虮虳蚐蚗蚧蚷蛟蛱蛶蛺蜐蜛蜠蝍蝔螀螏螹螿蟜蟣蟨蟩蟭蟼蠒蠘蠞蠲蠽街衱衸衿袀袈袓袶袷袸袺裌裐裚裥裾褧褯襀襇襉襋襟襷襺覉覊見覐覚覠覬覲覵覸覺见觉觊觐角觔觖觙解觧觭觼訆計訐記訣詃詎詰誋誡誩誱諅諊諓諫謇講謭謯謹謽譎譏譑譤譥警譼譾计讥讦记讲讵诀诘诫谏谨谫谲谻豇豜豣豦豭貑貗貜賈賋賎賤賫賮賷贐贱贾赆赍赳赽趄趉趌趜趝趭趹趼跏跔跙距跡跤跲践跻跼跽踁踋踐踕踖踘踞踺踽蹇蹐蹟蹫蹶蹷蹻躆躋躤躩躸躹軍輂較輯轇轎轚轞轿较辑近进迥迦迳迹迼逈逕逫進遽邭郆郊郏郟郡郹鄄鄿酒酱酵醤醬醮醵釂金釒釼釿鈌鈞鉀鉅鉣鉫鉴鉸鉿銁銈銞銡鋏鋦鋸鋻錈錤錦鍓鍕鍳鍵鍻鎅鎆鎵鎸鏡鏩鏱鏶鐍鐎鐖鐗鐝鐧鐫鐱鐻鑇鑑鑒鑙鑬鑯鑳钁钅钜钧钾铗铰锏锔锦锩键锯镌镓镜镢镹間閰间阄阱阶际降陖陱階際隦隮隽集雋雎雞雦雧霁霵霽靓靖静靚靜靳鞂鞊鞠鞫鞬鞯鞿韀韁韉韭韮韲頚頬頰頸顜颈颉颊颎颶飓飢飬飷餃餄餋餕餞餰饉饑饥饯饺馂馑馢駃駉駏駒駕駫駶駿驕驚驥驧驹驾骄骏骥骱髻鬋鬏鬮鬾魕魝魢魪鮈鮔鮚鮫鮶鯚鯦鯨鰎鰶鰹鰿鱀鱂鱎鱭鱾鲒鲚鲛鲣鲪鲫鲸鳉鳒鳩鳮鳽鴂鴃鴡鴶鵁鵊鵋鵑鵔鵕鵘鵙鵛鵳鵴鶁鶄鶋鶌鶏鶛鶪鶺鶼鷄鷑鷢鷦鷮鷲鸄鸠鸡鹃鹡鹣鹪鹫鹶鹸鹻鹼麂麇麉麏麔麕麖麚麠黅鼰鼱鼳齌齎齏齑齟齨齽龃龣',K:'丂亏亢伉佧侃侉侩俈倥偘儈儣克冚冦况凯凱凷刊刲刳刻剀剋剴剾劥劶劻勀勊勓勘匟匡匩匮匼卝卡口叩可吭咔咖咳咵哐哙哭啃喀喟喹喾嗑嘅嘳噲嚳囥困圐圦圹坎坑块坤坷垦垮垰垲埪埳堀堁堃堒堪塊塏塪墈墤墾壙壳壸壼夔夸夼奎奒妔姱娔婫媿嫝嬇孔客宼宽寇寛寬尅尡尯尻岢岲岿崁崆崐崑崫嵁嵑嵙嵦嵻嶱巋巙巜库庫康廓廤廥开彄快忹忼忾恇恐恪恳恺悃悝悾惂愒愙愦愧愷愾慨慷憒懇懖懬懭戡戣扛扝扣扩抂抗抠拡括拷挄挎挳捆控掯揆揢揩搕摃摳摼擓擖擴攷敂敤旝旷昆昿晆晜暌暟曠枯柯栞栲框桍桰梱棵楏楑楷榼槛槺樖樻檻櫆欬欳欵款欿歀歁殼氪況洘洭涃涳渇渴溃溘滱漮潉潰濶炌炏炕炣烗烤焅焜煃熴爌牁牼犐犒犪犺狂狅狜狯猑獪珂琨瑻疴瘔盔看眍眖眶睏睽瞆瞉瞌瞘瞰矌矙矻矿砊砍砢砿硁硄硜硱硻硿碦磕磡礊礚礦祵科秙稇稛稞穅穬空窛窟窠窥窺窽窾竷筈筐筘筷筺箜篑簆簣籄粇糠糩絋絖絝綑緙纊纩绔缂翗考聧聩聭聵肎肯肻胢胩胯脍腃膾臗舿艐芤苛苦莰菎萪萿葀葵蒈蒉蒯蔲蔻蕢薖藈蘬蘷虁虧蛞蜫蝌蝰衉衎袴裃裈裉裍裤裩褃褌褲誆誇誑誙課謉诓诳课豤貇貺贶趶趷跍跨跬蹞躨躻躿軖軠軦軭軻輆輡轗轲逵邝邟邼郀郐鄈鄶鄺酷醌醘釦鈧鈳鉱鉲銙銬銵鋛錓錕錹鍇鍞鍨鍷鎎鎧鏗鏮鐀鐦鑎鑛鑧钪钶铐铠铿锎锞锟锴開閌閫閸闊闓闚闞闶闿阃阔阬隗霩靠鞚鞟鞹韕頄頍頢頯顆顑顝颏颗颽餽饋馈馗騉騍騤骒骙骷骻髁髋髖髛髠髡髨髺鬠魁鮬鮳鯌鯤鱇鱠鲓鲙鲲鵟鵼鵾鶤鷇鹍黋齦龈龕龛',L:'両两临丽乐乱亂亃了亮亷仂仑令伦伶佬來例侓侖侣侶俍俐俚俩俪俫倆倈倫倮倰偻傈傫僂僆僇僗僚僯儖儠儡儢儮儱儷儸儽兣兩六兰冧冷冽凉凌凓凛凜刕列刘刢利剅剆剌剓剹剺劆劉劙力劣励劳労劽勆勎勒勞勠勴勵匲匳卢卤卵历厉厘厤厯厱厲厸厽另叻叾吏吕吝呂呖呤咙咧咾哢哩哰哴哷唎唠唡唥唳唻啉啢啦啰啷喇喨喱喽嗠嗹嘍嘞嘮嘹噒噜嚂嚕嚟嚠嚦嚧嚨嚹囄囇囉囒囕囖囵囹圇圙圝圞圥坜坴坽垃垄垅垆垏垒埌埒埓埨堎堜塁塄塛塯塱塶塷塿墚壈壘壚壟壠壢壣壨夌奁奩奱姈姥姴娄娈娌娳娽婁婈婡婨婪婯媡媹嫏嫘嫠嫪嫽嫾嬚嬼嬾孁孄孋孌孏孪孷孿寥寮寽尞尥尦屚屡屢履屪屴屸岚岦岭岺峈峍峛峢峦峲崀崂崃崊崍崘崙崚嵂嵐嵝嵧嵺嶁嶐嶗嶙嶚嶛嶺巁巃巄巒巤帘幱庐庲廇廉廊廔廖廘廩廪廫廬廲彔录彾律徕徠徿忇怜恅恋恡悋悡悢悧悷惀惏愣慄慩慮慺憀憐憥憦憭懍懒懔懢懰懶戀戮戾扐抡拉拎拢拦挒挔挘挛捋捛捞捩掄掕掚掠掳揦揧揽搂搚搮摙摝摞摟撂撈撛撩撸擂擄擥擸擼擽攂攊攋攎攏攔攞攣攦攬攭敛敹斂斄斏斓斕料斴旅旈旒旯昤昽晽晾暦暸暽曆曞曢曥曨曪曫朎朖朗朤朥朧朸李杝来林枥枦柃柆柳栁栃栊栌栎栏栗栛栳栵栾桞桹桺梁梇梠梨梩梸梾梿棂棃棆棙棱棶椂椋椤楋楝楞楼楽榄榈榔榴槞槤樂樃樆樏樐樑樓樚橉橊橑橮橯橹檁檑檩檪櫐櫑櫓櫔櫖櫚櫟櫣櫨櫪櫳櫴櫺欄欏欐欒欖欗欙欚欞欴歴歷殓殮毟氀氇氌氯氻沠沥沦沴泐泠泪泷泸泺洌洛洜洡流浏浖浨浪浬浰浶涖涙涝涞涟涼淋淕淚淥淩淪淶渌湅湰湸溂溇溓溜溣溧滝滤滥滦滷漉漊漋漏漓漣漤漯漻潋潞潦潾澇澑澛澜澟澧澪澰濂濑濓濫濼濾濿瀂瀏瀘瀝瀧瀨瀬瀮瀲瀶瀾灅灆灓灕灠灡灤灵炉炓炩炼烂烈烙烮烺焒焛煉煭熑熘熝熡熮燎燐燗燣燫燯燷爁爄爈爉爎爏爐爒爖爛爤爦爧牢犁犂犖犡犣狑狫狸狼猁猍猎猟猡獜獠獵獹玀率玈玏玲珋珑珕珞珯琅理琉琌琍琏琜琭琳瑓瑠瑬瑮瑯璃璉璐璘璙璢璷璼瓃瓅瓈瓎瓏瓐瓑瓓瓥瓴甊甐甪畂畄留略畧畱畾疁疄疗疠疬痢痨痳瘌瘘瘤瘰瘺瘻療癃癅癆癗癘癛癝癞癧癩癳癴癵皊皪盝盠盧盭眬睐睖睙睝睞睩瞜瞭瞵矋矑矓砅砬砱砳砺砻砾硉硓硠硦硫硵碄碌碐碖磂磊磏磖磟磠磥磮磱磷磿礌礧礨礪礫礰礱礲礷礼祣祾祿禄禮禲禷离秝秢稂稆稐稑稜稤穋穞穭穲窂窷窿竂竉立竛竜竰竻笠笭笼笿筙筣筤箂箓箖箩箻篓篢篥篭篮篱簍簏簕簝簩簬簵簶簾籁籃籙籚籟籠籢籣籨籬籮类粒粝粦粩粮粱粴粶粼糎糧糲糷累紷絡絫絽綟綠綡綸綹綾緉緑練縭縲縷縺繂繗繚繿纇纍纑纙纚纜纝纞纶练络绫绺绿缆缕缡缧缭罍罏罖罗罱罶罹羀羅羉羚羷羸翋翎翏翴翷老耂耒耢耣耧耬耮聆聊聋联聗聨聫聮聯聾肋胧胪脔脟脶脷脸脼腀腂腊腡膂膋膐膔膟膢膦膫臁臈臉臘臚臝臠臨舮舲舻艃艆艛艣艪艫良艻芦苈苓苙茏茘茢荔荖荦荲莅莉莨莱莲菈菉菕菞菱菻萊萝萰落葎葻蒌蒗蒚蒞蒥蓅蓈蓏蓝蓠蓢蓤蓮蓼蓾蔂蔆蔍蔞蔹蔺蔾蕌蕗蕯蕶蕾薐薕藍藔藘藜藞藟藰藶藺藾蘆蘝蘞蘢蘦蘭蘱蘲蘺蘽蘿虂虆虊虏虑虜蚸蛉蛎蛚蛠蛯蜊蜋蜡蜦蜧蜽蝋蝲蝷蝼螂螊螰螺螻蟉蟍蟟蟧蟸蠃蠇蠊蠝蠟蠡蠣蠦蠪蠫蠬衑袊裂裏裗裡裢裣裬裲裸褛褳褴褵褸襕襝襤襰襱襴襽覙覝覧覶覼覽览觮觻詅詈誄誏諒論謢謧謰謱譋讄讈讕论诔谅谰豂豅豊貍賂賃賚賴賿贚赁赂赉赖赲趔趢跉跞路踉踚踛踜蹓蹗蹘蹥蹸蹽躏躐躒躘躙躝躪躴躶躼軁軂軨輅輌輘輛輪輬轆轑轔轠轢轣轤轥轮轳轹辂辆辌辘辚辢辣辽连迾連逦逨逯逻遛遱遴遼邋邌邏邐邻郎郒郘郞郦郲鄝鄰鄻酃酈酪酹醁醂醨醪醴醽里量釐釕釠鈩鈴鉝銇銠銮鋁鋃鋝鋢鋫鋰鋶錀錂錄錅錑錬録錴錸鍄鍊鎌鎏鎘鎦鎯鏀鏈鏍鏐鏕鏤鏧鏫鏴鏻鐂鐐鐒鐪鐮鐳鑗鑘鑞鑢鑥鑨鑪鑭鑸鑼鑾钄钌铃铑铝铹铼链锂锊锍锒锣镂镏镙镠镣镥镧镭镰镴镽閝閬閭閵闌闾阆阑阞阾陆陇陋陯陵陸隆隣隴隶隷隸雒雡離雳零雷霊霖霗霛霝霤露霳靁靂靇靈靋鞡鞻韊韷領頛頪頱頼顂類顟顱顲颅领颣颲飀飂飅飉飗餾饠饹馏馿駖駠駱駵駺騄騋騮騼騾驎驑驘驡驢驪驴骆骊骝骡髅髎髏髗髝鬁鬎鬑鬛鬣鬸魉魎魯魲魿鮤鮥鮱鯉鯏鯠鯥鯩鯪鯬鯻鰊鰡鰱鰳鱗鱧鱩鱱鱲鱳鱸鱺鲁鲈鲡鲢鲤鲮鳓鳞鳢鳨鴒鴗鴷鴼鵅鵉鵣鵦鵱鵹鶆鶹鷅鷚鷜鷯鷺鸁鸓鸕鸗鸝鸞鸬鸰鸾鹂鹠鹨鹩鹭鹵鹷鹿麍麐麓麗麜麟麢麳黎黧黸鼺齡齢龄龍龒龓龗龙',M:'丏么乜乮买亩仫们佅佲侎侔們偭傌僈僶儚免兞冃冇冐冒冕冖冞冡冥冪冺凂凕凩刡劘劢劰劺勄勉勐勔募勱卖卯吀吂名吗呅呣命咩咪哞哤哶唛唜喕喵嗎嗼嘛嘜嘧嘪嚒嚜嚤嚩嚰圽坆坶垊埋堥堳塓塺塻墁墓墨墲売壾夘夢夣妈妙妹妺姄姆姏姳娏娒娩婂媄媌媒媔媚媢媺媽嫇嫚嫫嫲嫹嫼嬍嬤嬵嬷孊孖孟孭宀宓宻密寐寞尛尨屘岷峁峔峚崏嵄嵋帓帞帽幂幎幔幕幙幦幪幭庅庙庬庿廟弥弭彌徾忙忞怋怽恈恾悗悯悶惽愍愐愗慏慔慕慜慢慲憫懋懑懜懞懡懣懱懵戂戼扪抹抺抿拇挴捪捫掵掹描搣摩摱摸摹擝擟擵攗攠敃敉敏敯旀旄旻旼明昧昩昴暋暓暝暪暮暯曚曼朙朦木末朰杗杣杧杩杪枆枚枺某柕栂梅梦棉椚椧楘楙楣楳榓榠榪槑槾樒樠模橅橗檬檰櫁櫋櫗歾歿殁母毎每毛毣毪毷氁氂氋民氓汅汒汨沐沒沔沕没沫沬沵泌泖泯洠洣洺浝浼淧淼渑渳渵渺渼湄湈湎湐湣満溕溟溤滅满滵滿漞漠漫漭潣澠澷濔濗濛濹瀎瀰灖灭炑烕焖煝煤熐熳燘燜爅爢牟牡牤牦牧牳牻犘犛犸狇狵猕猛猫猸猽獁獌獏獴獼玅玛玧玫珉珻琘琝瑁瑂瑉瑪璊瓕瓾甍甿畆畒畝畞畮痗痝痲痻瘼癦皃皌皿盟目盲盿眀眄眇眉眊眛眜眠眫眯眳眸眽眿睂睌睦睰睸瞀瞄瞇瞐瞑瞒瞙瞞瞢瞴矀矇矈矊矏矒矕矛码砇砞砪硥硭碈碼磨礞礣礳祃祕祙祢禖禡禰秒秘秣穆穈竗笀笢笷笽篃篎篾簚簢米粎粖糆糜糢糸絈絻綿緍緜緡緢緬緲縵縸縻繆纆绵缅缈缗缦缪罞罠罵羃羋美耄耱胟脄脈脉脒脢腜腼膜臱艋艒艨芇芈芒芼苗苜苠苺茂茅茆茉茗茫茻荬莈莓莔莫莯莽莾菛萌萺葂葞葿蒙蒾蓂蓦蓩蔄蔑蔓蔝蔤蔴蕄蕒薎薶藌藐藦蘉蘑蘪蘰蘼虋虻蚂蚞蛑蛖蛨蛮蜜蜢蝐蝒蝞蝥蝱螞螟螨蟆蟇蟊蟎蟒蟔蠎蠓蠛蠠蠻衇衊袂袤袮襔覒覓覔覕覛覭觅詸詺謀謎謐謨謩謬謾谋谜谟谧谩谬貃貊貌貓貘買貿賣贸跊踇踎躾軞迈迷遤邁邈邙郿鄍鄚鄤鄮鄳鄸酕酩酶醚醾醿釄釯鈱鉚鉧鉬鉾銆銘銤鋂鋩錉錨錳鍆鍪鍲鎂鎇鎷鏋鏌鏝鑖钔钼铆铓铭锚锰镁镅镆镘镾門閁閅閔閩门闵闷闽陌雮霂霉霡霢霥霾霿靀靡面靣靺鞔鞪韎顢顭颟饃饅饛饝馍馒馬駡駹驀马骂髍髦髳鬕鬗鬘鬽魅魔魩魹鮸鯍鯭鰢鰵鰻鱙鱴鳗鳘鳴鴓鴖鴾鶓鶜鶥鷌鷶鸍鸏鸣鹋鹛鹲麊麋麛麥麦麪麫麰麵麺麻麼麽麿默黙黣黴黽黾鼆鼏',N:'乃乪乸伮伱伲佞你侫侬侽倪倷倿傉傩儂儗儜儞儺儾內内农凝努匘匿卄南吶呐呢呶咛哖哝哪唸啂啮喃喏喦嗫嗯嗱噛噥嚀嚙嚢囁囊囓囔囜囡圼坭垴埝埿堄堖夒奈女奴奶奻妞妠妮妳姩娘娚娜娞婗婻嫋嫐嫟嫩嫰嬝嬢嬣嬭嬲嬺孃孥孬孴孻孼孽宁寍寕寗寜寧尼尿屔屰峱嵲嶩嶭巎巕帇年廼廿弄弩念忸怒怓怩恁恧恼您悩惄惗惱愞愵憹懦懧戁扭抐抩抳拈拏拟拧拰拿挊挐挠挪挵捏捺捻掿揇揑搙搦搻摨摰撓撚撵擃擬擰攆攮敜旎昵晲暔暖暱曩朒枏枿柅柟柠柰梛棿楠榒槈槷樢橠橣檂檷檸檽櫱欁欜氖氝氞氼汼沑泞泥浓涅涊淖淣淰渜渿湳湼溺澝濃濘灢炄焾煖煗煵熋燶牛牜狃狔狞猊猱獰獳獶獿瑙甯男畘疒疓疟痆瘧癑眤眲睨矃砮硇硸碙碯碾禯秊秜秥秾稬穠穤笝笯篞簐籋籹籾糑糥糯糱糵納紐縌繷纳纽羺耏耐耨聂聍聣聶聹聻肭胒胬能脌脑脓脮脲脳腇腉腝腦腩腻膩膿臑臡臬臲艌艿苧苨苶茑莥莮菍萘萳蒳蔦蔫蕽薴薿蘖虐蚭蛲蜺蝻螚蟯蠥蠰衂衄衲袅袦裊褦褭襛觬訥詉誽諵諾譊譨譳讘讷诺豽貀貎赧跈跜踂踗踙蹃蹍蹑蹨躎躡軜輗輦辇辗農辳迡迺逆逽遖那郍郳酿醲醸釀釢釹鈉鈕鈮錗錜錼鎒鎳鎿鐃鐞鑈鑏鑷钀钕钠钮铌铙锘镊镍镎閙闑闹陧隉隬难難雫霓靵靹顳颞餒餪饢馁馕馜駑驽鬞鬡鬧魶鮎鮾鯘鯢鯰鲇鲵鲶鳥鵇鸋鸟麑黁黏鼐齈齉齧齯',O:'偶吘呕哦喔嘔噢塸怄慪櫙欧歐殴毆沤漚熰瓯甌筽耦腢膒蕅藕藲謳讴鏂鴎鷗鸥齵',P:'丕丿乒乓仆仳伂伓伾佩俖俜俳倗偏僄僕僻冸凭凴判刨剖剻剽劈勡匉匍匏匹厐厖叛叵呠呯呸咅咆品哌哣啤啪喯喷嗙嘌嘙嘭噗噴噼噽嚊嚬嚭囨圃圑圤圮坡坪坯垉埔埤培堋塀塳墣壀奅妑姘姵娉娝娦婄婆媥媲媻嫎嫓嫔嫖嫳嬪尀屁屏屛岥岯岶岼崥嶏帊帔帕帡帲幈幋平庀庖庞廹弸彭彯彷徘徬徱怌怕怦恲悂慓慿憉憑憵扑批抔抙抛抨披抷拋拍拚拼挷捊捧掊排掱掽揊搫撆撇撲擈擗攀攴攵敀斾旁旆旇旚昢普暜暼曝朇朋朴杷枇枰柸桲梈棑棚椖椪楄楩榀槃槰樥樸檏檘櫇歕殍毗毘毞毰氆氕汖沗沛沜泊泙泡泮泼洀洦洴派浦浿涄淎淜淠渒湃湓溌溥溿滂漂漰潎潑潖潘潽澎澼濮瀊瀑炇炋炍炐炮炰烞烳烹焩焷熢爬爮爿片牉牌牝犃犏犤犥狉狍狓猅獛玭玶珀珮琕琵琶璞瓢瓫瓶甁甓甹畔畨疈疋疱疲痞癖皅皏皤皫皮皰盆盘盤盼眅睥瞟瞥瞨矉砒砯砰砲破砶硑硼碰磇磐磞磻礔礕礗礟礮票秛秠稝稫穙穦竮竼笸筢箁箳篇篣篷篺篻簈簰簲粕紕縏縹纀纄纰缥缾罴羆翍翩翲翸耚耪聁聘聠肧肨肶胓胖胚胮胼脬脯脴脾腁腗膍膖膨舖舗舥舽艵芃芘苉苤苹荓莆莑菐菩萍萠萢葐葡葩蒎蒪蒰蒱蒲蓜蓬蓱蔢薲薸蘋蘕蚍蚲蚽蚾蛢蜱螃螵螷蟚蟛蟠蠙蠯衃袍袙袢裒裴裵褜襻覑覫詊評諀諚諞諩謈譜譬评谝谱豼豾貔貧貵賆賠贌贫赔趴跑跘跰踫蹁蹒蹣蹼軯軳軿輣輧輫轡辔辟迫逄邳郫郱鄱配酦酺醅醗醥釙釽鈚鈹鉕鉟銔銢鋪鋬錃錇錋錍鍂鎃鎜鏷鏺鐅鐠鑝鑻钋钷铍铺锫镤镨閛闝闢阫阰陠陪陴雱霈霶霹鞄鞶韸韼頖頗頩頻顠顰颇频颦飃飄飘馪馷駊駍駓駢騈騗騙騯驞骈骗骿髬髼鬅鬔魄魒魮魸魾鮃鮍鯆鲆鲏鳑鴄鵥鵧鵬鶣鷿鸊鹏麃麅麭鼙龎龐',Q:'七且丘丠丬乔乞乾亓亝亲仟仱企伣伹佉佢佥佺侨侵俅俏俔俟倛倩倾偂傔傾僉僑僛僺儙儝儬兛全其冾凄凊凵切刋刞券前剘剠劁劝劬勍勤勧勸匤匧区區千卭却卻卿厒厺去取叴吢吣启呇呚呛呮呿咠唒唘唚唟唭唴啓啔啟啳喬嗆嗛嗪嗴嘁嘺噐噙器囚囷圈圊圏圱圲圶圻坅坥坵埁埆埢埥埼堑塙塹墏墘墙墝墧墻墽壍夋夝夡奇奍契奷妻妾姾娶娸婍婘婜媇媊媝嫀嫱嫶嬙嬱孅孉孯宆宭寈寑寝寢寴屈屺岂岍岐岒岓岖岨岴峑峠峭峮崅崎崷嵌嵚嵜嵪嵰嶇嶈嶔巏巧巯巰帢帩帬帺幧庆庈庼廎廧弃弮強强忂忔忯忴怯恘恮恰恷悄悏悓悛悫悭悽情惓惬惸愀愆愘愜愨愭慊慤慬慳慶慼慽憇憈憌憔憩懃懄懠戕戗戚戧戵扏扦扲抋抢抾拑拤拪拳挈捦捿掅掐掑掔掮揵揿搇搉搝搴搶搼摖撁撬撳撽擎擏擒攐攑攓攲敲敺斉斊斨斪斳旂旗昑晴晵暒暣曲朅朐期权杄杞枪柒栔栖桏桤桥桼梂梫棄棈棊棋棨棬棲棾椌椠椦楸楾榩榷榿槍槏槗槧槭樈権樯樵橇橋橩橬檎檠檣檱檶檾櫀櫏櫦櫵權欋欠欦欫欺欽歉歧歬殎殏殑殸殻毃毬氍气気氢氣氫氰求汓汔汘汧汱汽沁沏泅泉泣洤洯洽浀浅浗淁淇淒淭淸淺清渞渠湆湇湭湶溬溱漀漆漒潛潜澿濝濪濳瀙灈灊炁炔炝烇焪焭煀煢煪熍熗燆燩爠牄牆牵牶牷牽犈犞犬犭犰猉猐獇玂玌玘玱珡球琦琪琴琷琹琼瑔瑲璂璆璖璚璩瓊瓗瓩甈甠畎畦疧痊瘸瘽癄癯癿皘皳皵盀盚盵睘瞏瞧瞿矵砌硂硈硗硚硞确碁碃碏碕碛碶確碻磜磧磩磬磲磽礄礐礭祁祇祈祛祺禥禽秋秌秦穐穕穷穹窃窍窮竅竆竊竏竒竘竬笉笡笻筁筇筌签箐箝箞箧篋篍篏篟篬簯簱簽籏籖籡籤籧粁粬粸糗紌紪紶絇絟絿綅綣綥綦綨綪綮綺緀緁緧縓縴繈繑繦繾纃绮绻缱缲缺缼罄罊羌羗羟羣群羥羫羬羻翑翘翹耆耝耹聺肍肵肷胊胠脐脥腔膁臍臞臤舼艢艩芊芎芑芞芡芩芪芹苆苘茕茜茾荃荍荞莍菃菣菦菬菳萁萋萕萩葋葜葝葲葺蒛蒨蓲蔃蔳蔷蕁蕎蕖蕲薔藄藑藒藭藮藽蘄蘒蘠蘧虇虔虬虯蚈蚑蚔蚙蚚蚯蛆蛐蛣蛩蛪蛬蛴蛷蜝蜞蜣蜷蜸蜻蝤蝵蝺螓螧螶螼蟗蟝蟿蠄蠐蠤蠷蠸蠼衐衢衾袪裘裙裠褀褄褰襁親覰覷覻觑觓觠觩訄訅訖詓詘詮誚誛誳諆請諐諬諿謒謙謦譙譴讫诎诠诮请谦谯谴谸豈賕赇起赹赾趋趞趣趥趨趫趬跂跄跒跧跫跷踍踑踡踥蹊蹌蹡蹺躈躣躯軀軝軡軥輇輕輤轻辁迁迄迉迲逎逑逡遒遣遷邔邛邱郄郪郬郻鄡鄥酋酠醔醛釚釥釮釺釻鈆鈐鈙鈫鉗鉛銎銓銭銶鋟錆錡錢鍥鍫鍬鎗鏘鏚鏲鏹鐈鐉鐑鐰鑋鑓鑺钎钤钦钱钳铅铨锓锖锜锲锵锹镪镼閴闃闋闎闕闙阒阕阙阡阹陗雀雂雃霋靑青靘靬靲鞐鞒鞘鞦鞧鞩鞽韆韏韒頃頎頝顅顉顦顴顷颀颧駆駈駩駸騎騏騚騝騡騫騹驅驱骎骐骑骞骹髂髚髜髷鬈鬐鬜鬝鬵鬿魌魼鮂鮼鯄鯕鯜鰁鰌鰍鰜鰬鰭鰸鰽鱋鲭鲯鳅鳈鳍鳹鴝鵭鵮鵲鵸鶀鶈鶖鸜鸲鹊鹐鹙麒麡麮麯麴麹黔黚黢黥鼁鼜鼩鼽齊齐齤齲龋龝',R:'乳人亻仁仍仞仭任侞偄偌傇儒儴入冄冉冗刃刄勷厹叒叡呥嗕嘫嚅嚷囸坈堧壌壖壡壤壬如妊姌姙娆婑媃媆媣媶媷嫆嬈嬫嬬孺宂宍容屻岃峵嵘嵤嵶嶸嶿巆帤弱忈忍忎惹懹戎扔扖扨扰挼捼揉搈搑撋擩擾攘日曘曧朊朲杁杒枘染柔栄栠栣桇桡桵梕棯楉楺榕榮榵橈橍橤橪毧氄汝汭洳润渃渘渪溶溽潤濡瀜瀼热烿焫然煣熔熱燃燸爃爇爙牣狨獽珃瑈瑌瑞瑢瓀瓇瓤甤睿瞤碝礝礽祍禳禸秂秹稔穁穃穣穰筎箬篛粈糅紉紝絍絨綛緌緛縙縟繎繞繠纕纫纴绒绕缛羢耎肉肕肗肜肰腍腬膶芢芮芿苒若茙茸茹荏荛荣荵葇葚蒅蒘蒻蓉蓐蕊蕋蕘蕠蕤薷蘂蘃蘘蚋蚦蚺蜹蝚蝡蝾融螎蠑蠕衻衽袇袡袵袽褣褥襓襦訒認譲讓认让讱蹂躟躵軔軟軵輭輮轫软辱辸遶邚鄀鄏醹釰鈓鈤銋銣銳鋭鍒鎔铷锐镕閏閠闰阮陾隢靭靱鞣韌韖韧顬颥飪餁饒饪饶馹駥騥驲髥髯髶鬤魜鰇鰙鰯鱬鳰鴑鴽鵀鶔鶸',S:'丄三上世丗丝丧书乨乭乷乺亊事亖亗什仐仕仨伞伤伸似佀佘使侁侍価侸侺俕俗俬倏倐倠倯倽偗傁傃傓傘傞傱傷傻僐僧僳僿儍儩儵兕兘兟兽冟凁凇凘删刪刷刹剎剡剩剰剼劭势勝勢勺匙匴十卅升卋卛卲厁厍厙厦厮厶叁双収叓叔受叜叟史司吮呏呞呩呻咝咰哂哨哸哾唆唢唦售唰唼商啑啥啬善喢喪嗇嗉嗍嗓嗖嗜嗣嗦嗩嗮嗽嗾嘇嘥嘶噝噬噻囌四圣圸垧垨埏埘埣埽堔塐塑塒塞塽塾墅墒墠墡墭士壭声壽夀夊夙失奢奭妁妽始姍姒姗姝姺姼娀娋娑娠娰婌婶媞媤嫂嫊嬕嬗嬘嬸孀孇孙孠孫孰守宋实実审室宩宷宿寔實審寺寿射尌少尗尙尚尸屍屎属屬山屾岁峕峷崧崼嵊嵗嵩嵵嵷巳市帅师帥帨師帴帹幓庶庺庻廀廈廋廝弎式弑弒弞弰弽彡徥忕忪怂思怷恀恃恕恖恦悚惢愢愫愬愯愼慅慎慑慡慫慯慴憟憴憽懎懾戍戺所扄扇手扌扟扫抒拭拴拾挱挲挻捎捒捜损捨掃授掓掞掻揌揓損搎搔搜搠搡搧摂摄摅摉摋摍摔摗摵撒撕擅擌擞擻攄攝收敒散数數敾斘斯施旓旞时旹昇昚是昰時晌晒晠晱暏暑暛曋曑曙曬書曻朔朮术杀杉束杫杸松枀枡枢枩枾柖柗柛柵柶柹柿栍树栓栜栻桑桒桫桬梀梢梥梭梳森棽椫椮椹楒楤榁榊榝榡榫榯榹榺槂槊槡槮樉樎樕樞樧樹樿橓橚橳橾檆檖檧檨櫒櫢櫯欆欇欶歃歙歚歮歰歲歳死殅殇殊殐殤殳殺毢毮毵毶毸毹毺毿氉氏氠水氵氺汕汜沈沙沭泀泗泝泤泧泩洍洒洓洬浉浽涁涉涑涗涘涚涩涭涮涻淑淞深渉渋渖渗渻湜湤湦湿溑溞溡溮溯溲溸溹溼滖滠滲滳漡漱漺潄潚潥潬潲潵潸潻澀澁澌澍澘澨澻濇濉濍濏濕濖瀃瀋瀒瀡瀭灀灄灑灗炶炻烁烒烧焂焺焼煔煞煫煶煽熌熟熣熵燊燍燒燧爍爽牭牲犙狌狦狩狮狲狻猀猞猻獀獅獡獣獸玊玿珄珅珊珟琐琑琗琞瑟瑡瑣瑹璅璛璱璲璹瓍甚生甡甥甦甧甩申畬畲疎疏疝痁痠痧痩瘆瘙瘦瘮瘶瘷癙盛省眂眎眒眘眚眡眭睃睄睒睗睟睡睢瞍瞚瞫瞬矂矟矢矤矧石砂砕砷硕硰硹碎碩碿磃磉磰礵示礻社祀祏祘神祟祱祳禗禠禩禭私秫稅稍税稣穂穌穑穗穟穡穯穼窣竍竔竖竢竦竪笇笋笘笙笥笶笹筍筛筭筮筲箑算箰箾篩簁簌簑簔簛簨簭簺籂籔籭籶籸粆粛粟糁糂糝糣糤糬糹紓紗素索紳紹絁絉絲綀綏綤綬緔緦縄縔縤縮縿繀繅繐繕繖繩繬繸繺纟纱纾绅绍绥绱绳绶缌缩缫缮罙罧署罳羧羴羶翜翣耍耜耸聖聲聳肂肃肅肆肾胂胜脎脠脤脽腎腧腨腮膄膆膳膸膻臊舌舍舎舐舒舓舜舢艄艏艘艭色芍芕芟苏苕苫苼荗荪荽荾莎莏莘莤莦莳菘菽萐萨葠葰葹蒁蒐蒒蒔蒜蒴蓀蓃蓍蓑蓡蔌蔎蔏蔘蔬蔱蕂蕣蕬蕱蕵蕼薓薞薥薩薮薯藗藪藷蘇蘓虄虒虪虱虵虽蚀蛇蛥蛳蛸蜀蜃蜄蜙蜤蜶蝕蝨螄螋螦螪螫蟀蟖蟮蟴蟺蠂蠴術衫衰袑裋裑裞裟裳褨褬褷襂襚襡襩襫襹視覗覢覾视觞觢觫觴訕訟訠設訯訴訷試詩詵誓誜誦說説誰誶諗諟諡謆謖謚謪譅識譝譢譱讅讪讼设识诉试诗诜说诵谁谂谇谉谡谥豉豎豕貄貰貹賒賖賞賥賸賽贍贖贘贳赊赎赏赛赡赦赸趖趚跚跾踈蹜躠身軕軗軾輋輎輸轖轼输辻述送适逝速逤遀遂遈遡適遬遾邃邖邥邵邿鄃鄋鄯酥酸酾醙釃釈释釋釤釲釶鈒鈰鈶鈻鉂鉃鉇鉈鉎鉐鉥鉰鉽銏銫銯銴鋉鋖鋠錰鍟鍦鍶鎈鎍鎖鎙鎟鎨鎩鎪鎹鎻鏁鏉鏒鏣鏯鏼鏾鐁鐆鐥鐩鑜鑠钐钑铄铈铩铯锁锶锼閂閃閊閐閖閪閯閷闩闪阩陎陕陝陞陹隃隋随隡隧隨隼雖雙雭霎霜靸鞖鞝韘韢韶順頌頣顋顙顺颂颡颯颵颸颼颾飋飒飔飕食飠飤飧飱飼飾餗餙餝餸餿饊饍饣饰饲馊馓首馺駛駟駪駷騇騒騦騪騷騸騻驌驦驶驷骕骚骟骦髄髓髞髾髿鬆鬊鬖鬙鬺魦魫鮖鮛鮹鮻鯂鯅鯊鯋鯓鯴鯵鰓鰘鰠鰣鰤鰰鰺鱐鱓鱔鱢鱪鱰鲥鲨鲹鲺鳃鳋鳝鳲鳾鵢鵨鵿鶐鶳鶽鷞鷥鷫鸘鸤鸶鹔鹴麝黍鼠鼡鼪鼫鼭鼶',T:'乇亠亭他仛仝伖体佗佟佻侂侤侹侻俀倎倓倘倜偍偒停偷偸傏傝傥僋僓僣僮儓儯儻兎兔兲冭凃凸剃剔剸劏勭匋厅厗厛台叹同吐吞听呑呫咃咜咷哃唋唐唺唾啍啕啺啼嗁嗵嗿嘆嘡噋嚃嚏嚔嚺团団囲図囼图圕圖圗團土圡圢坉坍坛坣坦坨坮埮堂堍堗堶塌塔塗塘塡填墖墰墵壇壜天太夲夳头套她妥妵娗娧婒婖婷婾媠媮嫍嫷嬥嬯孡它宊宨尵屇屉屜屠屯岧岮岹峂峝峹崉崹嵉嵞嶀帑帖幍幐庁庝庣庩庭庹廜廰廳廷弚弢彖彤彵徒徲忐忑忒忝忲忳态怗怢怹恌恬恸悇悌悐悿惔惕惖惿慆態慝慟慱憅憛憳憻戃戻托扡投抟抬拓拕拖挑挞挩挮挺捅捈捝捸掏探掦推掭提揥揬搨搪搯搷摊摥摶撻擡擹擿攤敨斢旫旲旽昙晀晍晪暺暾曇曈曭替朑朓朜朣杔条枱柝桃桐桯桶梃梌條梯梼棠椭楕楟楴榃榙榳榶榻槄槖槫樋樘樤橐橖橢橦橽檀檮檯檲歎歒殄殢毤毯毻毾氃氽汀汑汢汤汰沰沱沲沺泰洟洮浵涂涋涏涒涕涛涶涾淌淘淟添渟湉湍湠湥湪湯溏溙溚溻滔滕滩漙漛漟漽潭潳潼澾濌濤灘炭炱炲炵烃烔烫烴烶焞煓煺煻熥燂燑燙燤爣牠特犝狏狧狪猯獞獭獺珽琠瑅瑫瑭璮璳瓋瓲甛甜田町甼畋畑畠畽疃疼痋痌痑痛痜痰痶瘏瘫癱盷眮眺睓睼瞳矘砣砤砼碢碮碳碵磄磌磹祂祒祧祹禟禢禵禿秃秱稊稌穨突窕窱窴童笤筒筡筩筳箈箨篖篿籉籊籐籘籜粏粜粡糃糖糛糰糶紏紽絛絩統綂綈綉綎綯緂緰緹縚縢縧统绦绨绹缇罈罎罤羰耓耥聎聑聤聴聼聽肽胋胎脁脡脦脫脱腆腯腾腿膅膛膧膯臀臋臺舑舔舕舚舦艇艼芀芚苐苔茼荑荼莌莛莵菟菭菼菾萄萔萚萜葖葶蒤蓎蓚蓨蓪蓷蕛薙薚薹藤藫藬蘀蘈蘣虅蚒蛈蛻蜓蜕蜩蜪蝏蝪蝭螁螗螣螳蟘衕袉袒袥裪裼褅褆褖褟褪襢覃覜覥觍討託詜詷誂誊誔誻談諪謄謕謟譚譠譶讨讬谈谭豘豚貒貚貣貪貼賟賧贪贴赨赯趒趟趧趯趿跅跆跎跳跿踏踢踼蹄蹆蹋蹏蹚蹪蹹躢躰躺軆軘轁迌迢迯迱退逃透途逖通逷遆遝遢邆邒邰郯鄌酞酟酡酮酴醄醈醍醓醣醰釷鈦鈯鈿鉄鉖鉭鉵銅銕銻鋀鋚鋱鋵鋾錔錟錪錭鍎鍗鍩鍮鎕鎥鎲鏄鏜鐋鐡鐵钂钍钛钭钽铁铊铜铴铽锑锬镋镗閮闐闒闛闥闧闼阗陀陁陶隚隤霆霕霯靔靝靦鞀鞉鞓鞗鞜鞱鞳鞺韜韬頭頲頹頺頽顃題颋颓题颱飥飩飳飸飻餂餇餤餮餳餹饀饄饕饦饧饨馟馱駄駘駝駞駣駦駼駾騊騠騨騰驒驖驝驣驮驼骰骵骽體髫髰鬀鬌魋魠魨鮀鮐鮙鮦鮧鮷鯈鯷鰖鰧鰨鰷鲀鲐鲖鲦鳀鳎鴕鴩鴫鴺鵌鵎鵚鵜鵵鶗鶙鶟鶶鷆鷈鷉鷋鷏鷒鷤鷵鷻鸵鹈黇黈黗鼉鼍鼗鼞鼟鼧鼮鼵齠龆',W:'万丸为乄乌五亡亹亾仴仵仼伆伍伟伪位佤侮俉倇倭倵偉偎偓偽僞儛儰兀兦刎刓剜剭务劸務勜勿匁午卍卐卧卫危卼厃叞吳吴吻吾呉呒呜呡味咓哇唍唔唩唯啎問喂喎喡喴嗗嗚嗡嗢囗围圍圩圬坞埦塆塕塢塭墛壝壪外夞奣奦妄妏妧妩委威娃娓娪娬娲婉婐婠婺媁媉媙媦媧嫵完宛寤寪尉尣尩尪尫尾屋屗屲屼岉岏峗峞崣崴嵍嵔嵡嵨嵬嶶巍巫帏帵帷幃幄庑廡弙弯彎彣彺往徃徍徫微忘忟忢忤忨怃悞悟悮惋惘惟愄愇慰憮懀戊我扤抆抏挖挝挽捂捖捤捥捰捾揋握揻揾搲搵摀撱撾擭攚攨敄文斖斡无旺旿昷晚晤晥晩晼暀暐暡望朢未杇杌杤枂枉桅桽梚梧梶棢椀椲椳楃楲榅榲橆欈歍武歪殟毋汍汙汚污汪汶沃沩洈洖洧洼洿浘浯涠涡涴涹渂渥渦渨温渭湋湾溈溛溦溩溫滃漥潍潕潙潫潿澫濣濰濻瀇瀢灣炆炜為烏烓烷焐無焥煒煟煨熃熓熭燰爲物牾犚犩猥猧猬王玝玟玩玮珳珷珸琓琟琬瑋瑥瑦璏璑璺瓁瓦瓮甒甕畏畖畹痏痦痿瘒瘟癓皖盌盳睕瞃瞈瞣矹砙硊硙硪碔碗碨磈磑祦禑稳穏穩穵窊窏窝窩窪窹竵笂箼粅紈紊紋綩維綰網緭緯縅繧纨纬纹维绾罋网罒罔罻翁翫聉聞聬肟肳胃脕脗脘腕腛腲腽膃臒臥舞艉芄芛芜芠芴苇苿茣荱莁莣莬莴菀菋菵萎萖萬萵葦葨葳蒍蓊蓶蔚蔿蕪蕰蕹薇薍薳藯蘁蘶蚉蚊蚟蛙蛧蜈蜗蜲蜼蜿蝄蝛蝟蝸螉螐螡螱蟁蟃蟱衛衞袜褽襪覣覹詴誈誣誤誷諉謂譕讆讏诬误诿谓豌豱貦贃贎踒踓踠躌躗躛軎輐輓輞輼轀轊辋辒迋迕违逜逶違邬邷郚鄔鄬醀鋄鋈鋔錽鍏鍡鎓鎢鎫鎾鏏钨铻閺閿闅闈闦问闱闻阌阢隇隈隖雘雯雺雾霚霧霨霺靰鞰韈韋韑韙韡韤韦韪頑頠顐顡顽颹餧餵饂饖馼駇騖骛骩骪骫魍魏魰鮇鮠鮪鯃鰃鰄鰛鰞鰮鲔鳁鳂鳚鳼鴍鴮鵐鵡鶩鶲鷡鹀鹉鹜鹟鼃鼤鼯鼿齀齆齷龌',X:'丅下习乡乤乴些享亯亵仙仚伈休伨伩伭伳伵佡佭侀侐侚侠侾係俆俙俠信俢修俲俽倖偕偞偦偰偱傄傒傚僁僊像僖僩僲僴儇兄兇先兮兴冔写冩冼凞凶刑削劦効勋勖勗勛勨勰勲勳匂匈匣匸卂卌协協卥卨卸卹厀厢县叙吁吅向吓吷吸呬呴呺咞咥咲咸咺咻哅响哓哘哮哯唌唏唽啌啣啸喜喣喧喺嗅嗋嘋嘐嘕嘘嘨嘯嘵嘻噀噏噓噚噧噷噺嚇嚑嚣嚮嚱嚻囂囍囟圷坃坹型垥垶垷垿埙塂塇塤塮墍墟壆壎壏壐壦壻夏夐夑夓夕奊奚奞奾妡妶姁姓姠姭娊娎娙娨娴娹婋婞婱婿媗媟媭媳嫌嫙嫺嫻嬃嬆嬉嬐嬜嬹孝孞学學宣宪宯宵寫寻尋小尟尠屃屑屓屖屟屣屧屭屳岘岤岫峀峃峋峡峫峴峽崄崤嵠嶍嶑嶨嶮嶰嶲巇巡巷巺巽希席幁幰幸序庠庥庨廂廞廨廯廵弦弲彇形徆徇徐徙徢循徯忀心忄忚忥忷忺忻性怬怰怴怸恂恄恊恓恟恤息悉悕悬悻惁惜惞想惺愃愋愶愻慀慉憘憙憢憪憲憸懁懈懗懸戌戏戱戲扱扸拹挟挦挾掀揎揗揟揱揳搟携撊撏撷擕擤擷攇攕攜攳效敍敘敩敮敻斅斆斈斜新旋旪旬旭旴昍昔昕星昡昫显晅晇晑晓晛晞晰晳暁暄暇暊暬暶暹暿曉曏曐曛曦朂朽杊杏杴杺析枔枭枮枲枵柙栒栙校栩桖桪桸梋梟械梺椞椺楈楔楥楦楿榍榭榽槒槢樇樨樰樳橀橌橡橲橺檄檈櫶櫹欀欣欨欯欰欷歆歇歊歔歖歗殈殉殽殾毊毥毨氙氥汐汛汹汿沀泄泫泶泻洐洗洨洩洫洵洶浔浠涀消涍涎涬淅淆渓渫渲湑湘湺溆溪溴滊滎滫漇漝漩漵潃潇潊潝潟潠潯澖澙澥澩瀉瀗瀟瀣瀥灥灦灱灲灺炘炠炧炨炫烅烋烌烍烚烜烯烲烼焁焄焇焈焎焟焬焮焸焽煆煊煋煕煦熁熂熄熈熊熏熙熹熺熻熽燅燖燢燨燮燲燹燻爋爔爕牺犀犔犠犧狎狘狝狥狭狶狹猃猇猩献猲獝獢獫獬獮獯獻玁玄现玹玺珗珛珝珣珦珨珬現琁琄琇琋瑄瑆瑎瑕璇璓璕璽璿瓖瓨甉畃疜疞疨疶痃痚痟痫瘜癇癎癣癬皙皛皢皨盢盨盱相盺盻県眩眴睍睎睱睲睻瞁瞎瞦瞯瞲矄矎矖矽硍硎硒硖硝硣硤碬碹磍磎磶礂礥祄祆祥祫禊禒禤禧禼秀秈稀稄稥稧稰稴稸穘穴穸窙窢窨窸笑筅筊筪筱筿箫箮箱箲箵篂篠簘簫籼粞粯糈糏糔糦糮系紃細紲絃絏絢絤絬絮絴綃綇綊綌続綫緆緈緒緖緗線緤緳縀縃縇縖縘縣縰縼繊繍繏繡繥繫繲繻纁纈續纎纖纤线绁细绚绡绣绤绪续缃缐缬缷缿罅羞羡羨羲翈習翓翔翕翖翛翧翾聓聟肖肸肹胁胘胥胷胸脅脇脋脙脩脪腥腺膎膝膤膮膷臐臔臖臹臽舃舄興舋舝舷舺舾艝芗芧芯苋苬苮茓荀荇荥荨莃莕莧莶菥萧萫萱萲萷葈葙葸蒆蒠蒣蒵蓄蓆蓒蓰蓿蔒蔙蕈蕦蕭蕮蕸蕿薂薌薛薟薢薤薪薫薰藃藇藓藖藚藛藼蘍蘐蘚虈虓虗虚虛虩虲虾蚃蚬蚿蛝蛵蜁蜆蜥蝎蝑蝖蝢蝦螅螇螑蟂蟋蟏蟓蟢蟰蟳蟹蠁蠉蠍蠏蠨蠵血衅衋行衒衔衖衘衺袕袖袨袭裇褉褎褏褻褼襄襐襑襭襲襳西覀覡覤觋觪觲觷觹觽觿訊訏訓訙訢訤訩訫許訹詗詡詢詨詳詾誟誢誵誸諝諠諧諰諴諼謃謏謑謔謝謵譃譆譞譣讂讗训讯许讻诇询详诩谐谑谖谞谢谺谿豀豏象豨豯貅貕賉賐賢賯贒贙贤赥赩赮赻趇趐趘跣跭跹踃踅蹝蹮躚躞躧軐軒輱轄轌轩辖辛辥辪迅迿选逊逍遐遜選邂邜邢邤邪郉郋郗郤郩郷鄉鄊鄎鄕鄦鄩酅酗酰醎醑醒醯醺釁釳釸鈃鈊鈢鉉鉨鉩鉶銄銊銑銒銗銛銜銝銷銹鋅鋗鋞鋧錎錫鍁鍌鍜鍹鎀鎋鎴鎼鏅鏇鏥鏬鏭鏽鐌鐔鑂鑐鑦鑫鑲鑴钘铉铏铣铦销锈锌锡锨镟镶閑閒閕閜闟闲阋阠陉限陘陜陥险陷険陿隙隟險隰隵雄雟雤雪需霄霞霫霰霼靴鞋鞙鞢鞵鞾韅韯韰韱響項須頊頡顈顕顖顨顯项须顼颬颴飁飍飨餉餏餡餼饈饗饟饩饷饻馅馐香馦馨馫馴馸駨駽騂騢騱騽驉驍驤驨驯骁骍骧髇髐髤髹鬚鬩魆魈魖魣魻鮏鮝鮮鮴鯑鯗鯹鰕鰚鰼鱃鱈鱌鱏鱘鱚鱜鱮鱶鱻鲜鲞鲟鳕鳛鴞鴵鵂鵗鶱鶷鷍鷳鷴鷼鷽鸂鸮鸴鸺鹇鹹麘麙麲黖黠鼷鼸齂齅齘齛齥龤',Y:'一与业丣严丫乁乂义乊乑乙乚乛也乵乻亄予于亐云亚亜亞亦亪亱亴亿以仪仰仸伃伇伊优伛伝伢伿佁佑佒余佚佣佦佯佾侇侌侑依俁俋俑俞俣俨俹俼倄倚倻偀偃偊偐偠偣偤偯傆傊傛傜傟傭傴傿僌僷儀億儥優儼允元兖兗兪养兿円冘冝冤冶凐刈刖剈剦劓劜劮劷勇勈勚勩勻匀匇匜匬医匽卣印厊压厌厑厓原厡厣厭厳厴厵又友右叶吆吔吖吚吟吲呀呓员呦呭呹咉咏咦咬咽咿哊哑哟員唀唁唈唖唷唹啘啞啨啱喁喅喐喑喓喗喩喭喲営喻嗂嗈嘢嘤噊噎噖噞噟噦噫噮噰噳噾嚈嚘嚚嚥嚴嚶囈囙因囦囩园囿圁圄圆圉圎園圓圔圛圠圧圫圯坄坱垔垚垟垠垣垭垸垼垽埇埜域埡埶埸堉堐堙堣堨堬堯堰堷塋塎塩塬墉墕墷墿壄壅壓壛壧壱壹夁夗夜夤夭央夵夷夽奄奕奫妍妖妘妜妟妤妪妴姎姚姨姲姷姸姻娅娛娫娮娯娱婣婬婭婴婹媀媐媖媛媱媴媵嫄嫈嫕嫗嫛嫞嫣嬄嬊嬑嬟嬩嬮嬰嬳嬴嬽嬿孆孍孕孧孲孾宇宎宐宜宥宧宴寃寅寓寙寱寲尢尤尧尭尹屹屿岄岆岈岟岩岳峄峓峟峣峪峳峾峿崕崖崟崦崯崳崵崸崺崾嵃嵎嵒嵓嵛嵱嶎嶖嶢嶤嶧嶪嶫嶬嶷嶼嶽嶾巊巌巖巗巘巚已巸帟帠幆幺幼幽庌应庘庡庮庸庽庾廕廙廮廱廴延异弇弈弋弌引弬彛彜彝彞彟彠彥彦彧彮影役徉御徭忆応忧忬怈怏怡怣怨怮怺怿恙恞恱恹恽恿悀悁悅悆悒悘悠悥悦惌惐惥惲愈愉意愑愔愚愝愠愥愪愮愹愿慂慃慇慍慭慵慾憂憖憗憶應懌懕懙懚懨懩懮懿戉戫戭扅扆扊扜扬扵抁抈抎抑抣抭抰抴押拥拸挜挧挹捓捙捳掖掗掜掩掾揄揅揖揘揚揜揠援揶揺搖摇摬摿撄撎擁擛擨擪擫攁攍攖攸攺敔敡敥敭敼斁斔斞斦於斿旑旕旖旟旸昀易昖昜映昱晏晔晕晹暆暈暍暎暘暚暥曀曄曅曎曕曗曜曣曮曰曱曳曵朄月有朠杅杙杨杬杳枍枒枖枟枻枼枽柂柍柚柡柼栐栘栧栯栶样栺桋桙桜桠梄梬棛棜棩棪棫棭椅椏椬椰椸椻椼楀楆楊楌楡楢楧楪業楰楹榆榏榚榞榣榬様槦槱槸樣樮樱樾橒橼檃檍檐檥檭檹檼檿櫌櫞櫩櫲櫻櫽櫾櫿欎欕欝欤欥欭欲欹歅歈歋歝歟歶殀殃殒殔殗殞殥殪殷殹毅毉毓氜氤氧氩氬氱氲氳永沂沄沅沇沋沶油沿泆泑泱泳泿洂洇洋洕洢浂浟浥浧浳浴涌涢涯液淊淢淤淫淯淵淹淾渁渆渊渏渔渕渝渰渶渷游湙湚湡湧湮湲湵溁溋溎源溒溔溢溳溵滛滟滢滧滪滺滽漁漄演漜漪漹漾潁潆潏潩潱澐澞澦澭澲澺濙濚濥濦濴瀀瀁瀅瀛瀠瀯瀴瀷瀹灁灉灎灐灔灜灧灩灪炀炈炎炴烊烎烑烟烨烻焉焑焔焰焱焲焴煐煙煜煬煴熅熉熎熒熖熠熤熨熪熼燁燄燏燕燚營燠燡燱燿爓爗爚爩爰爷爺爻牅牏牖牗牙牪牰犹犽犾狁狋狕狖狱狳狺狿猌猒猗猚猨猰猶猷猺猿獂獄獈獟玉玗玙玡玥玴珆珚珜珢珧珱琂琊琙琰瑀瑗瑘瑛瑜瑤瑩瑶瑿璌璍璎璵瓔瓵甇甖甗用甬由畇畩畭異疑疡疣疫痈痍痒痖痬瘀瘂瘉瘍瘐瘖瘗瘞瘱瘾瘿癊癒癔癕癢癭癮癰皣盁盂盈益盐盓盶眃眏眑眙眢眻眼睚睪睮瞖瞱瞸矅矞矣矨矱砑研砚砡砽硏硛硢硧硬硯硲硽碒碞碤磒磘磤礇礏礒礖礜礢礯礹礿祅祎祐祤禉禋禐禓禕禜禦禴禹禺秇秐秗秞秧秵移稏稢稦稶穎穓穥穻穾窅窈窑窔窫窬窯窰窳竩竽笌笎笖筃筄筠筵筼箊箢箷箹篒篔篗篶篽簃簷籅籆籎籝籞籥籯籰籲粌粤粵糿約紆紜紻絪綖緎緓緣緷緸緼縁縈縊縕縜縯繄繇繘繶繹纅纋纓纡约纭绎绬缊缘缢缨罂罃罌罨罭羊羏羐羑羕羛羠義羪羭羱羽羿翊翌翳翼耀耘耛耰耴耶耺聈聐聿肀肄肊肙肬育肴胤胦胭胰脜腋腌腪腰腴膉膡膺臃臆臙臾舀舁舆與舣艅艈艗艞艤艳艶艷艺芅芋芌芫芸芽苂苃苅苑苚苡苢苭英茒茔茚茟茰茵荧荫药荶荺莚莜莠莸莹莺菸萒萓萟萤营萦萭萮萸萾葉葕葯葽葾蒀蒏蒑蒕蒝蒬蒮蒷蓔蓣蓥蓹蓺蔅蔩蔭蕍蕓蕕蕥蕴蕷薀薁薏薗薬藀藙藝藥藴蘊蘌蘙蘛蘟蘡蘥蘨虉虞虤虶蚁蚎蚏蚓蚖蚜蚰蚴蛍蛘蛜蛡蛦蛹蜎蜏蜒蜟蜮蜴蜵蝆蝇蝓蝘蝝蝣蝧蝯蝹蝿螈螔螘螠螢螸螾蟫蟻蠅蠮蠳衍衏衙衣衤衧衪衵袁袎袘袣袬裀裔裕裛裫裷裺裿褑褕褗褞褤褮褹襼襾要覎覞覦覮觃觎觺觾言訁訑訔訚訝訞訡訧訮訲訳詇詍詏詑詒詠詣詽誃誉誘語誼誾諛諭諲諹諺謁謍謜謠謡謣謻譍譩譯議譻譽讉讌讑讔讛讞讠议讶译诒诣语诱谀谊谒谕谚谣谳豓豔豙豛豫豷貁貐貖貟貤貽賏賱賹贀贇贋贏贗贠贻赝赟赢赺越趛跀跃跇跠踊踦踰踴躍躽軅軈軉軋軏軮軺軼輍輏輑輢輰輶輿轅轙轝轧轶轺辕辷込迂迃迆迎运迓远迤迶迻逌逘逰逳逸逺逾遃遇遊運遗遙遠遥遹遺邀邍邎邑邕邘邧邮邺郁郓郔郢郧郵郺郼郾鄅鄆鄓鄖鄘鄞鄢鄴鄾酀酉酏酑酓酛酝酭酳酽醃醖醞醟醧醫醳醶醷醼釅釉野釔釴釾鈅鈏鈗鈘鈝鈠鈨鈺鈾鉞鉠鉯銀銉銚銥銦銪鋆鋊鋙鋣鋺錏錥鍈鍚鍝鍱鎁鎐鎑鎣鎰鎱鏔鏞鐊鐚鐛鐭鐷鐿鑍鑰钇钖钥钰钺铀铔铕铘铟铱银锳镒镛镱閆閱閲閹閻閾闄闉闫阅阈阉阎阥阦阭阳阴陓院陨陭陰陻陽隁隂隅隐隒隕隠隱隿雁雅雍雓雝雨雩雲雵霒霙霠霣霪霬霱霷靥靨靷靾靿鞅鞇鞕韗韞韫音韵韺韻韾頁頉預頤頥頨頴頵顊顏顒顔顗願顤顩页预颍颐颕颖颙颜颺颻飏飖飫飮飲飴餆養餍餘餚餣餫饁饇饐饔饜饫饮饴馀馌馧馭馻駀駅駌駚駰騐験騕騟騴騵驈驗驛驜驠驭驿骃验骬骮髃鬰鬱鬳鬻魇魊魘魚魭魷鮋鮣鮨鮽鯒鯣鯲鰅鰋鰑鰩鰫鱅鱊鱦鱼鱿鲉鲬鳐鳙鳦鳫鳶鳿鴁鴈鴉鴛鴢鴥鴦鴧鴨鴪鴬鴳鴹鵒鵶鵷鵺鶂鶃鶍鶑鶠鶢鶧鶯鶰鷁鷂鷃鷊鷕鷖鷛鷠鷣鷧鷪鷰鷸鷹鷾鸃鸆鸈鸉鸎鸑鸒鸙鸚鸢鸦鸭鸯鸳鹆鹓鹝鹞鹢鹥鹦鹬鹰鹽麀麌麣黓黝黟黡黤黦黫黬黭黳黶黿鼋鼘鼝鼬鼴鼹鼼齖齗齞齩齫齬齮齳齴齸齾龂龉龑龠龥',Z:'丈专中丵丶主之乍乲乼乽乿争仄仉仔仗仲伀众伫伷佂佇佋住佐佔作侄侏侜侦侲侳俎俧倁倊値倧倬倳债值偅做偡偧偫偬偵偺傂傤傮傯債傶傽僎僔僽儎儧儨儹兂兆兹再冑冢准凖凧凪凿则刣制則剚劄劅劕劚劧助劯匝匨卆卒卓占卮厇厏厔厜叀叕只召吇吒吱周呪呰咂咋咒咗咤咨咫咮咱哉哫哲哳唑唕唣唨唶啁啄啅啙啠啧啫啭喆喌喒喠喳喿嗞嗭嗺嗻嘖嘱嘴噂噆噡噣噪噿嚞囀囋囎囐囑在圳圴址坁坐坠坧坾垁垗埑埩埴執埻堟堫堹塚塜塟塣塦塼墆墇墌増墜增墫墸壮壯壴壵壿夂夈夨奏奓奘妆妐妕妝妯妰妱妷姃姉姊姕姪姿娡娤娷娺媑媜嫃嫜嫥嫧嫬嫸嬂孎子字孜孨孳孶宅宒宔宗宙宰宱寁寊寘寨専專尊尰屒展岝岞峙峥崒崝崢崪崭崰崱崻崽嵀嵏嵕嵫嵸嶂嶃嶄嶊嶘嶟嶦嶵州左巵巶帀帋帐帙帚帜帧帪帳帻幀幒幘幛幟幥庂庄庒庢庤座廌弉张弫張彘彰彴彸征徏徝徟徰徴徵志忠忮怍怎怔总怾恉恣悊惉惣惴惾愡愸慞慥慹憄憎懥懫戇战戝戠戦戰扎扗扙执扺扻找抍抓折択抧抮抯拃拄拙招择拯拶拽挃指挋挓挚挣振捉捑捘捚捴捽掌掙掟掫掷揁揍揔揕揝揸搃搌搘搩搱搸搾摘摠摣摭摯摺撍撙撜撞撯撰擆擇擢擲擳攅攒攢攥支政整敶斀斋斎斟斩斫斬斱斲斵斸旃族旐旘旜旨早昃昗昝昣昨昭昮昼晊晝晢晣晫晬晭晸智暂暫暲曌曯最朕朘朡札朱杂杍杖杼枕枛枝枣枬枳柊柘柞柣柤柱査栀栅栆栈栉栕栚栥株栬栴栽桌桎桘桚桟桢桩桭梉梍梓梔梲梽棁棕棗棧棳棷棸棹椊植椓椔椥椶楂楖楨楱榐榛榟榨榰榸槕槜槠樁樍樜樝樟樦樴樶樼樽橏橥橧橴橵檇檌檛檡櫂櫍櫛櫡櫧櫫欘止正歱歵歽殖殝殶毡氈氊氶汁汄汋汥汦汷沚沝沞沢沯治沼沾泈泎泏泜注泽洅洔洙洲洷浈浊浙浞涨涱涿淄淍淔淛淽渍渚渣渽湛湞湷湽準溠溨溭滋滍滓滞滯漐漬漲漳漴潈潌潧潪潴澡澤澬澵濁濐濯濽瀄瀦灂灒灟灶灷灹灼災灾炂炙炡炢炤炪炷炸炿烐烖烛烝烵焋煄煑煠照煮煰熧熫熷燝燥燪燭燳爥爪爫爭爼牂牐牸犆犳状狀狆狣狰狾猔猘猙猣猪獉獐玆珇珍珎珘珠琖琢琸瑑瑧瑱瑵瑼璋璔璪璻璾瓆瓉瓒瓚瓡甀甃甄甎甑甴甽甾畛畤畷疐疛疭疰疷疹疻痄症痔痣痮瘃瘇瘬瘲瘴瘵癥皁皂皟皱皶皺皻皽盄盅盏盞盩直眐眕眝眞真眥眦眨眹眾着睁睜睭睵瞔瞕瞩瞻瞾矚矠知矪矰矷矺砋砓砖砟砦砧砫砸硃硺硾碂碪磔磗磚磫磳磼礃礈礋礩祉祌祑祖祗祚祝祩祬祯祽禃禇禌禎禔禚禛禶秄种秓秖租秨秩秪秭秲秶秷秼稓稕稙稚稡種稯稵稹稺穉穛穜穝穱窀窄窋窒窡窧窼竃竈站竚章竱竹竺笁笊笍笜笫笮筑筗筝筫筯筰箃箏箒箚箤箦箴箸篆築篜篧篫篹簀簉簗簪簮簻籀籈籑籒籕籗籦籫籱籷籽粀粂粍粘粙粢粥粧粻粽糉糌糚糟糭糳糽紂紎紖紙紥紩紫紮紵紸紾終組絊絑絷絼綕綜綧綴綻緃緅緇総緕緵緻縂縋縐縡縥縦縱縶總繌繒繓織繜繤繰纂纉纗纘纣纵纸纻纼组织终绉综绽缀缁缒缜缯缵罀罇罜罩罪罬置罾羄羘羜翐翥翪者耔耫聀聄聇职職肁肇肈肘肢肫肿胀胄胏胑胔胗胙胝胾脂脏脹腙腞腫膇膞膣膱膼臓臜臟臢臧自至致臸臻舟舯舳舴艁芓芖芝芷苎苲茁茊茋茡茱茲茽茿荘荢荮莇莊莋菆菑菚菷萙葃葄葅著葘葤葬葴葼蒃蒖蒩蒸蓁蓗蓙蓻蔁蔗蔠蔵蔶蕞薝薻薽藢藻蘵蘸虥虦虴虸蚛蚤蚱蚻蛀蛅蛛蛭蛰蜇蜘蝫蝬螤螲螽蟄蟅蟑蟕蟙蟤蠈蠋蠌蠗蠩蠾蠿衆衠衳衶衷衹衼袏袗袟袠袩袾装裖裝製褶襈襍襗襧襵襸覟覱觗觜觯觰觶訨訰診註証訾訿詀詋詐詔詛詝詟詶詹誅誌誫諁諄諈諍諎諏諑諥諮諯諸謅謫謮謶謺譄譇證譐譔譖譗譛譟譧譫譸讁讃讋讚讝证诅诈诊诌诏诛诤诪诸诹诼谆谘谪谮谵豑豒豬豵豸貞責貭貯貲資賊賍賑賘賙賛質賬賳賺賾贄贅贈贊贓贜贞责账质贮贼贽赀赃资赈赒赘赚赜赞赠赭走赱赵赼趈趑趙趦趮趱趲足趾跓跖跦跩跱踤踨踪踬踭踯踵踷踿蹔蹠蹤蹧蹱躁躅躑躓躜軄転軫軴軸軹軽輈載輊輒輖輙輚輜輺輾轃轉轍轏轛转轴轵轸载轾辀辄辎辙辠迊迍这迣迬迮追逐這造週遉遧遭遮遵邅邹邾郅郑郮郰鄑鄒鄟鄣鄫鄭鄹鄼酇酌酎酔酖酙酨酯酻醆醉醊醡醩重釗針釞釨鈡鈭鈼鉁鉊鉒鉔鉙鉦銂銌銍銖銸銺銿鋕鋜鋥鋳鋴鋷錊錐錙錚錝錣錱錾鍐鍘鍣鍺鍼鍾鍿鎡鎭鎮鎺鏃鏓鏨鐏鐕鐘鐟鐯鐲鑁鑄鑆鑕鑚鑽鑿钃针钊钟钲钻铚铡铢铮铸锃锗锥锧锱锺镃镇镞镯長长閘閚闸阤阯阵阻阼陟陣陬陼障隲隹隻雉雑雜雥霅震霌霑霔靕靻韴頾頿顓颛颭飐飦飵餟餦饌饘饡馔馲馵馶馽駋駎駐駔駗駤駯駲騅騆騌騣騭騶騺騿驇驏驙驟驵驺驻骓骔骘骤髒髭髽鬃鬇鬉鬒鬷魙魳鮓鮡鮢鮺鮿鯐鯔鯖鯞鯫鯮鯯鯺鯼鯽鰂鰦鱁鱄鱆鱒鱛鱡鱣鱵鲊鲗鲝鲰鲻鳟鳣鳷鴆鴊鴙鴤鴲鴸鵃鵤鵫鵻鶅鶎鷓鷙鷟鷷鸅鸇鸩鸷鸼鹧鹯麆麈麞黀黰黵黹鼄鼅鼒鼨齄齇齋齍齚齰齱齺龇'};
+
+/* ---------- 中文名 → 拼音首字母大写（如 张三 → ZS） ---------- */
+function nameInitials(name){
+  if(!name || name==='匿名') return '';
+  var out='';
+  for(var i=0;i<name.length;i++){
+    var ch=name.charAt(i), code=ch.charCodeAt(0), got='';
+    if(code>=0x4E00 && code<=0x9FA5){
+      for(var L in PY_INIT){ if(PY_INIT[L].indexOf(ch)>=0){ got=L; break; } }
+    }else if(/[a-zA-Z]/.test(ch)){
+      got=ch.toUpperCase();
+    }
+    if(got) out+=got;
+  }
+  return out.toUpperCase();
+}
+/* 送祝福填了名字 → 用名字拼音首字母大写命名专属码，并推送给主人 */
+function updatePassCodeByName(name){
+  if(!passUnlocked()) return;              // 专属码也是10月1日才正式开放
+  if(isHost()) return;                     // 主人专属码固定，不被名字覆盖
+  var ini=nameInitials(name);
+  if(!ini) return;
+  var el=document.getElementById('passCode');
+  var key='gxh-bday-invite-code';
+  var code='GXH20-'+ini;
+  var old='';
+  try{ old=localStorage.getItem(key)||''; }catch(e){}
+  if(old===code) return;
+  try{ localStorage.setItem(key,code); }catch(e){}
+  if(el) el.textContent=code;
+  passCodeValue=code;
+  pushPassCode(code, name);
+}
+
+
+
+/* ---------- 导出长图：canvas 把所有祝福拼成一张可保存的图片 ---------- */
+function wrapCanvasText(ctx,text,maxW){
+  var lines=[],cur='';
+  for(var i=0;i<text.length;i++){
+    var ch=text.charAt(i);
+    if(ch==='\n'){ lines.push(cur); cur=''; continue; }
+    if(ctx.measureText(cur+ch).width>maxW && cur){ lines.push(cur); cur=ch; }
+    else cur+=ch;
+  }
+  if(cur) lines.push(cur);
+  return lines.length?lines:[''];
+}
+function buildLongImage(){
+  var sorted=messages.slice().sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
+  var W=750,pad=48,innerW=W-pad*2;
+  var c=document.createElement('canvas');
+  var ctx=c.getContext('2d');
+  // 先量高度
+  ctx.font='14px sans-serif';
+  var blocks=[];
+  var totalH=pad+150;
+  sorted.forEach(function(m,i){
+    var name='「'+(m.name||'匿名')+'」';
+    var body=' '+ (m.text||'');
+    var lines=wrapCanvasText(ctx,body,innerW-24);
+    var h=34+lines.length*26+26;
+    blocks.push({i:i+1,name:name,time:m.time||'',lines:lines,h:h});
+    totalH+=h+16;
+  });
+  totalH+=90;
+  c.width=W; c.height=totalH;
+  ctx=c.getContext('2d');
+  // 背景
+  ctx.fillStyle='#faf6ec'; ctx.fillRect(0,0,W,totalH);
+  ctx.strokeStyle='#c9a24b'; ctx.lineWidth=3; ctx.strokeRect(16,16,W-32,totalH-32);
+  ctx.strokeStyle='#d9c9a3'; ctx.lineWidth=1; ctx.strokeRect(26,26,W-52,totalH-52);
+  // 标题
+  ctx.textAlign='center';
+  ctx.fillStyle='#9b7c43'; ctx.font='13px Georgia,serif';
+  ctx.fillText('GONG XUHE · 20TH BIRTHDAY',W/2,pad+34);
+  ctx.fillStyle='#b8453a'; ctx.font='bold 30px "Songti SC",STSong,serif';
+  ctx.fillText('二十岁生日宴 · 祝福留言',W/2,pad+82);
+  ctx.fillStyle='#8a8780'; ctx.font='14px sans-serif';
+  ctx.fillText('共 '+sorted.length+' 条祝福 · 2027.10.12 南京',W/2,pad+116);
+  // 分隔线
+  ctx.strokeStyle='#d9c9a3'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(pad,pad+140); ctx.lineTo(W-pad,pad+140); ctx.stroke();
+  // 逐条
+  var y=pad+150;
+  blocks.forEach(function(b){
+    ctx.fillStyle='#fffdf7';
+    ctx.fillRect(pad-6,y,W-pad*2+12,b.h);
+    ctx.strokeStyle='#e6e2d8'; ctx.lineWidth=1;
+    ctx.strokeRect(pad-6,y,W-pad*2+12,b.h);
+    ctx.textAlign='left';
+    ctx.fillStyle='#7a5c28'; ctx.font='bold 17px "Songti SC",STSong,serif';
+    ctx.fillText(b.i+'. '+b.name,pad+8,y+30);
+    ctx.textAlign='right'; ctx.fillStyle='#8a8780'; ctx.font='12px sans-serif';
+    ctx.fillText(b.time,W-pad-8,y+30);
+    ctx.textAlign='left'; ctx.fillStyle='#3a3833'; ctx.font='16px sans-serif';
+    b.lines.forEach(function(ln,k){ ctx.fillText(ln,pad+8,y+58+k*26); });
+    y+=b.h+16;
+  });
+  // 落款
+  ctx.textAlign='center'; ctx.fillStyle='#c9a24b'; ctx.font='italic 15px Georgia,serif';
+  ctx.fillText('Here\'s to twenty — with love, Gong Xuhe',W/2,totalH-46);
+  return c.toDataURL('image/png');
+}
+(function(){
+  var imgBtn=document.getElementById('imgBtn');
+  var modal=document.getElementById('imgModal');
+  var longImg=document.getElementById('longImg');
+  var mClose=document.getElementById('imgModalClose');
+  if(imgBtn) imgBtn.addEventListener('click',function(){
+    if(!messages.length){ alert('还没有祝福可以导出'); return; }
+    try{
+      longImg.src=buildLongImage();
+      modal.classList.add('open'); modal.setAttribute('aria-hidden','false');
+    }catch(e){ alert('长图生成失败，可改用「复制全部」'); }
+  });
+  if(mClose) mClose.addEventListener('click',function(){
+    modal.classList.remove('open'); modal.setAttribute('aria-hidden','true');
+  });
+  if(modal) modal.addEventListener('click',function(e){ if(e.target===modal){ modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); } });
+})();
+
+/* ---------- 主人口令与专属区域 ---------- */
+function renderHostPanel(){
+  var body=document.getElementById('hostPanelBody');
+  if(!body) return;
+  var sorted=messages.slice().sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
+  var names={};
+  sorted.forEach(function(m){
+    var n=m.name||'匿名';
+    if(!names[n]) names[n]=nameInitials(n);
+  });
+  var keys=Object.keys(names);
+  var html='<div class="hp-row"><span>祝福总条数</span><b>'+sorted.length+' 条</b></div>';
+  html+='<div class="hp-row"><span>留言好友</span><b>'+keys.length+' 位</b></div>';
+  html+='<div class="hp-list">';
+  keys.forEach(function(n){
+    var ini=names[n];
+    html+='<div class="hp-item"><span>「'+n+'」</span><code>'+(ini?'GXH20-'+ini:'随机码')+'</code></div>';
+  });
+  html+='</div>';
+  body.innerHTML=html;
+}
+function applyHostUI(){
+  var host=isHost();
+  var badge=document.getElementById('hostBadge');
+  var panel=document.getElementById('hostPanel');
+  if(badge) badge.style.display=host?'block':'none';
+  if(panel) panel.style.display=host?'block':'none';
+  if(host) renderHostPanel();
+  var cb=document.getElementById('confirmBtn');
+  if(cb && host){ cb.textContent='确认参加'; cb.disabled=false; }
+}
+(function(){
+  var h1=document.querySelector('header h1');
+  var modal=document.getElementById('passModal');
+  var input=document.getElementById('passInput');
+  var hint=document.getElementById('passModalHint');
+  var ok=document.getElementById('passOk');
+  var cancel=document.getElementById('passCancel');
+  var taps=0,timer=null;
+  function openModal(){
+    if(!modal) return;
+    input.value=''; hint.textContent='';
+    modal.classList.add('open'); modal.setAttribute('aria-hidden','false');
+    setTimeout(function(){ input.focus(); },50);
+  }
+  function closeModal(){
+    if(!modal) return;
+    modal.classList.remove('open'); modal.setAttribute('aria-hidden','true');
+  }
+  if(h1) h1.addEventListener('click',function(){
+    taps++;
+    clearTimeout(timer);
+    timer=setTimeout(function(){ taps=0; },1200);
+    if(taps>=5){ taps=0; openModal(); }
+  });
+  if(cancel) cancel.addEventListener('click',closeModal);
+  if(modal) modal.addEventListener('click',function(e){ if(e.target===modal) closeModal(); });
+  if(ok) ok.addEventListener('click',function(){
+    if((input.value||'').trim()===HOST_PASS){
+      try{ localStorage.setItem(HOST_STORE,'1'); }catch(e){}
+      closeModal();
+      applyHostUI();
+    }else{
+      hint.textContent='口令不对，再试一次';
+    }
+  });
+  if(input) input.addEventListener('keydown',function(e){ if(e.key==='Enter' && ok) ok.click(); });
+  applyHostUI();
+})();
+</script>
+
+
+</body>
+</html>
